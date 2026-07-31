@@ -1,0 +1,10 @@
+<Project>
+
+   <!-- SDK 10.0.112 asks for ILLink.Tasks >= 10.0.12, which is not on nuget.org yet.
+        Pin the latest published 10.x until it ships. -->
+
+   <ItemGroup>
+      <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="10.0.10" />
+   </ItemGroup>
+
+</Project>

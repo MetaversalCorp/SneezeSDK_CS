@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- The Sneeze C# SDK: an ordinary managed class library that guest modules
+        reference. It is the guest project (see examples/csstool) that carries the
+        NativeAOT-LLVM toolchain and compiles this down into one wasm module. -->
+
+   <PropertyGroup>
+      <TargetFramework>net10.0</TargetFramework>
+      <AssemblyName>Sneeze</AssemblyName>
+      <RootNamespace>SNEEZE</RootNamespace>
+      <LangVersion>latest</LangVersion>
+      <Nullable>enable</Nullable>
+      <ImplicitUsings>disable</ImplicitUsings>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <InvariantGlobalization>true</InvariantGlobalization>
+      <MSBuildEnableWorkloadResolver>false</MSBuildEnableWorkloadResolver>
+      <IsTrimmable>true</IsTrimmable>
+      <GenerateDocumentationFile>false</GenerateDocumentationFile>
+   </PropertyGroup>
+
+</Project>

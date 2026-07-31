@@ -1,0 +1,10 @@
+# Build output
+build/
+bin/
+obj/
+*.wasm
+
+# NativeAOT / linker intermediates
+*.o
+*.a
+*.bc
