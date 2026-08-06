@@ -22,6 +22,65 @@ src/
 +-- Sneeze_Instance.cs    the INSTANCE lifecycle, Alloc / Free / Notify, registry
 +-- Sneeze.csproj         the SDK class library
 ```
+### Prerequisites
+
+You need the following installed before publishing **csstool**. Open a terminal
+and check each one:
+
+| Tool | Purpose | Check command | Minimum version |
+|------|---------|---------------|-----------------|
+| **Git** | Clones the SDK and example sources | `git --version` | any |
+| **.NET SDK** | Restores, builds, and publishes `wasi-wasm` Native AOT output | `dotnet --version` | 10.0 (this repo targets `net10.0`) |
+| **Visual Studio** (optional) | IDE integration for .NET / Native AOT | Open **About Microsoft Visual Studio** | **2026** for full WASI Native AOT in the IDE; **2022** is fine if you publish with **`dotnet`** from the CLI |
+
+If `git --version` and `dotnet --version` print a version number, skip ahead to
+[Publish csstool](#publish-csstool-release-wasi-wasm). Otherwise, install what is
+missing:
+
+---
+
+### Git
+
+- **Windows:** Download from [git-scm.com](https://git-scm.com/). Accept defaults.
+  When asked about PATH, choose **Git from the command line and also from 3rd-party
+  software.**
+- **Linux:** `sudo apt install git` (Debian/Ubuntu) or `sudo dnf install git` (Fedora)
+- **macOS:** `xcode-select --install`
+
+---
+
+### .NET SDK
+
+The SDK drives restore, publish, and the Native AOT `wasi-wasm` cross-compile. You
+do **not** need Visual Studio if you use the CLI only.
+
+- **All platforms:** Download the latest **.NET SDK** (not just the runtime) from
+  [dotnet.microsoft.com/download](https://dotnet.microsoft.com/download).
+- **Windows (optional):** `winget install Microsoft.DotNet.SDK.10` (or the current
+  major SDK package shown on the download page).
+
+After installing, close and reopen your terminal so `dotnet` is on PATH.
+
+---
+
+### Visual Studio (optional)
+
+Use this only if you want IDE debugging and project templates. Command-line publish
+works with the .NET SDK alone.
+
+- **Visual Studio 2026:** [Visual Studio downloads](https://visualstudio.microsoft.com/) -
+  install the workload that includes **.NET desktop development** and **WebAssembly /
+  Native AOT** support as offered for your edition.
+- **Visual Studio 2022:** [Visual Studio 2022 downloads](https://visualstudio.microsoft.com/vs/) -
+  Community or higher with **.NET** workloads if you already use VS 2022. For
+  `wasi-wasm` publish, use **`dotnet publish`** from **Developer PowerShell** or any
+  shell with `dotnet` on PATH.
+
+If you do **not** want to upgrade Visual Studio beyond 2022, use the **.NET SDK** and
+**`dotnet publish`** (below) — you do not need Visual Studio 2026 for a successful
+CLI build.
+
+---
 
 ## The csstool example
 
@@ -149,6 +208,43 @@ fabric, so `Stool.glb` sits under `assets/` beside `cswasm.json`.
 - **Text arguments are copied into unmanaged scratch.** The ABI passes strings as
   an `(offset, length)` pair into guest memory, so the bytes must hold still across
   the synchronous `Call`. `PACKET` owns that scratch and releases it in `Send`.
+
+## 10.0 Building csstool with .NET
+
+The **csstool** example is the C# twin of the single-stool fabric: build a
+standalone `.wasm` guest and deploy it beside `cswasm.json` and `assets/Stool.glb`.
+
+You can compile from the **.NET SDK on the command line** (no Visual Studio IDE
+required). Full **WASI Native AOT** integration in Visual Studio targets
+**Visual Studio 2026**. If you stay on **Visual Studio 2022** and do not want to
+upgrade, install the **.NET SDK** and run **`dotnet publish`** from a terminal
+instead of relying on the VS 2022 IDE alone.
+
+### Publish csstool (Release, wasi-wasm)
+
+From a shell with `dotnet` on PATH, run (adjust the repo root if yours is not under
+`OMB`):
+
+```bat
+dotnet publish "C:\Dev\OMB\SneezeSDK\CS\examples\csstool\csstool.csproj" -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1
+```
+
+Equivalent when the C# tree lives under **`SneezeSDK\CS`** next to the other language
+SDKs:
+
+```bat
+dotnet publish "C:\Dev\RP1\SneezeSDK\CS\examples\csstool\csstool.csproj" -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1
+```
+
+When you use this standalone repository (**`SneezeSDK_CS`**), from the repo root:
+
+```bat
+dotnet publish examples\csstool\csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile examples\csstool\nuget.config
+```
+
+Copy the published `.wasm` into your fabric's `wasm/` folder (for example
+`wasm/module_cs.wasm`), point `cswasm.json` `Modules` at that URL, and deploy
+`assets/Stool.glb` beside the manifest the same way as the C **cstool** example.
 
 ## Compiling it
 
