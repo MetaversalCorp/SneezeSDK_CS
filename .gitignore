@@ -4,6 +4,11 @@ bin/
 obj/
 *.wasm
 
+# IDE / editor
+*.user
+.vs/
+.vscode/
+
 # NativeAOT / linker intermediates
 *.o
 *.a
