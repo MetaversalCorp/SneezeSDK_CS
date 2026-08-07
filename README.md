@@ -31,7 +31,8 @@ and check each one:
 |------|---------|---------------|-----------------|
 | **Git** | Clones the SDK and example sources | `git --version` | any |
 | **.NET SDK** | Restores, builds, and publishes `wasi-wasm` Native AOT output | `dotnet --version` | 10.0 (this repo targets `net10.0`) |
-| **Visual Studio** (optional) | IDE integration for .NET / Native AOT | Open **About Microsoft Visual Studio** | **2026** for full WASI Native AOT in the IDE; **2022** is fine if you publish with **`dotnet`** from the CLI |
+| **Visual Studio 2026** (optional) | IDE integration for .NET / WASI Native AOT | Open **About Microsoft Visual Studio** | Install the workload that includes **.NET desktop development** and **WebAssembly / Native AOT** support as offered for your edition |
+| **Visual Studio 2022** (optional) | Older IDE; CLI publish is the supported path | Open **About Microsoft Visual Studio** | Use **.NET from the CLI** and publish with **`-r wasi-wasm`** (install the [NativeAOT-LLVM WASI prerequisites](https://github.com/dotnet/runtimelab/blob/feature/NativeAOT-LLVM/docs/using-nativeaot/prerequisites.md)) |
 
 If `git --version` and `dotnet --version` print a version number, skip ahead to
 [Publish csstool](#publish-csstool-release-wasi-wasm). Otherwise, install what is
@@ -72,9 +73,9 @@ works with the .NET SDK alone.
   install the workload that includes **.NET desktop development** and **WebAssembly /
   Native AOT** support as offered for your edition.
 - **Visual Studio 2022:** [Visual Studio 2022 downloads](https://visualstudio.microsoft.com/vs/) -
-  Community or higher with **.NET** workloads if you already use VS 2022. For
-  `wasi-wasm` publish, use **`dotnet publish`** from **Developer PowerShell** or any
-  shell with `dotnet` on PATH.
+  do not rely on the IDE alone for [**`wasi-wasm`**](https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-windows.tar.gz). Install the **.NET SDK**, install the
+  [NativeAOT-LLVM WASI prerequisites](https://github.com/dotnet/runtimelab/blob/feature/NativeAOT-LLVM/docs/using-nativeaot/prerequisites.md),
+  and run **`dotnet publish`** with **`-r wasi-wasm`** from a terminal.
 
 If you do **not** want to upgrade Visual Studio beyond 2022, use the **.NET SDK** and
 **`dotnet publish`** (below) — you do not need Visual Studio 2026 for a successful
