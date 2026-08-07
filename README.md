@@ -22,6 +22,8 @@ src/
 +-- Sneeze_Instance.cs    the INSTANCE lifecycle, Alloc / Free / Notify, registry
 +-- Sneeze.csproj         the SDK class library
 ```
+---
+
 ### Prerequisites
 
 You need the following installed before publishing **csstool**. Open a terminal
