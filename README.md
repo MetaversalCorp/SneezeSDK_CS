@@ -22,7 +22,17 @@ src/
 +-- Sneeze_Instance.cs    the INSTANCE lifecycle, Alloc / Free / Notify, registry
 +-- Sneeze.csproj         the SDK class library
 ```
----
+
+## 10.0 Building csstool with .NET
+
+The **csstool** example is the C# twin of the single-stool fabric: build a
+standalone `.wasm` guest and deploy it beside `cswasm.json` and `assets/Stool.glb`.
+
+You can compile from the **.NET SDK on the command line** on **Linux, macOS, or
+Windows** (no Visual Studio IDE required). Full **WASI Native AOT** integration in
+Visual Studio targets **Visual Studio 2026** on Windows. If you stay on **Visual
+Studio 2022**, install the **.NET SDK** and **WASI SDK** and run **`dotnet publish`**
+from a terminal instead of relying on the VS 2022 IDE alone.
 
 ### Prerequisites
 
@@ -33,10 +43,11 @@ and check each one:
 |------|---------|---------------|-----------------|
 | **Git** | Clones the SDK and example sources | `git --version` | any |
 | **.NET SDK** | Restores, builds, and publishes `wasi-wasm` Native AOT output | `dotnet --version` | 10.0 (this repo targets `net10.0`) |
-| **Visual Studio 2026** (optional) | IDE integration for .NET / WASI Native AOT | Open **About Microsoft Visual Studio** | Install the workload that includes **.NET desktop development** and **WebAssembly / Native AOT** support as offered for your edition |
-| **Visual Studio 2022** (optional) | Older IDE; CLI publish is the supported path | Open **About Microsoft Visual Studio** | Use **.NET from the CLI** and publish with **`-r wasi-wasm`** (install the [NativeAOT-LLVM WASI prerequisites](https://github.com/dotnet/runtimelab/blob/feature/NativeAOT-LLVM/docs/using-nativeaot/prerequisites.md)) |
+| **WASI SDK** | Links the final `module_cs.wasm` (clang + wasi-libc) | `test -x "$WASI_SDK_PATH/bin/clang"` | **29.0** — see [WASI SDK](#wasi-sdk) |
+| **Visual Studio 2026** (optional, Windows) | IDE integration for .NET / WASI Native AOT | Open **About Microsoft Visual Studio** | Install the workload that includes **.NET desktop development** and **WebAssembly / Native AOT** support as offered for your edition |
+| **Visual Studio 2022** (optional, Windows) | Older IDE; CLI publish is the supported path | Open **About Microsoft Visual Studio** | Use **.NET from the CLI** and publish with **`-r wasi-wasm`** (install [WASI SDK](#wasi-sdk)) |
 
-If `git --version` and `dotnet --version` print a version number, skip ahead to
+If `git --version`, `dotnet --version`, and `WASI_SDK_PATH` (with clang on PATH via that variable) all check out, skip ahead to
 [Publish csstool](#publish-csstool-release-wasi-wasm). Otherwise, install what is
 missing:
 
@@ -66,22 +77,158 @@ After installing, close and reopen your terminal so `dotnet` is on PATH.
 
 ---
 
-### Visual Studio (optional)
+### WASI SDK
 
-Use this only if you want IDE debugging and project templates. Command-line publish
-works with the .NET SDK alone.
+NativeAOT-LLVM expects **wasi-sdk 29.0** when publishing with **`-r wasi-wasm`**. If
+the version marker is missing, the build warns `Wasi SDK version ?` and linking fails.
+
+Download the release for your platform from the
+[wasi-sdk 29 release page](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29).
+Pick **x86_64** or **arm64** to match your machine (Apple Silicon Macs use **arm64**).
+
+After extracting, set **`WASI_SDK_PATH`** to the directory that contains **`bin/clang`**
+and **`share/wasi-sysroot`** (not the `.tar.gz`, and not a parent folder above that).
+Then create the version marker file the .NET toolchain looks for:
+
+```sh
+echo "29.0" > "$WASI_SDK_PATH/WASI-SDK-VERSION-29.0"
+```
+
+Verify before publishing:
+
+```sh
+echo "$WASI_SDK_PATH"
+test -x "$WASI_SDK_PATH/bin/clang" && echo "clang OK"
+cat "$WASI_SDK_PATH/WASI-SDK-VERSION-29.0"    # should print 29.0
+```
+
+#### Linux
+
+```sh
+mkdir -p ~/wasi-sdk-install && cd ~/wasi-sdk-install
+
+# x86_64 (most Linux PCs):
+curl -LO https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux.tar.gz
+tar xzf wasi-sdk-29.0-x86_64-linux.tar.gz
+mv wasi-sdk-29.0-x86_64-linux wasi-sdk
+
+# Apple-style arm64 Linux (e.g. some cloud VMs): use wasi-sdk-29.0-arm64-linux.tar.gz instead
+
+export WASI_SDK_PATH="$HOME/wasi-sdk-install/wasi-sdk"
+echo "29.0" > "$WASI_SDK_PATH/WASI-SDK-VERSION-29.0"
+echo 'export WASI_SDK_PATH="$HOME/wasi-sdk-install/wasi-sdk"' >> ~/.bashrc
+```
+
+#### macOS
+
+```sh
+mkdir -p ~/wasi-sdk-install && cd ~/wasi-sdk-install
+
+# Apple Silicon (M1/M2/M3):
+curl -LO https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-arm64-macos.tar.gz
+tar xzf wasi-sdk-29.0-arm64-macos.tar.gz
+mv wasi-sdk-29.0-arm64-macos wasi-sdk
+
+# Intel Mac: use wasi-sdk-29.0-x86_64-macos.tar.gz instead
+
+export WASI_SDK_PATH="$HOME/wasi-sdk-install/wasi-sdk"
+echo "29.0" > "$WASI_SDK_PATH/WASI-SDK-VERSION-29.0"
+echo 'export WASI_SDK_PATH="$HOME/wasi-sdk-install/wasi-sdk"' >> ~/.zprofile
+```
+
+#### Windows
+
+Run in **PowerShell** (Windows 10+ includes `tar`):
+
+```powershell
+$InstallDir = "$env:USERPROFILE\wasi-sdk-install"
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+Set-Location $InstallDir
+
+Invoke-WebRequest -Uri "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-windows.tar.gz" -OutFile wasi-sdk.tar.gz
+tar xzf wasi-sdk.tar.gz
+Rename-Item wasi-sdk-29.0-x86_64-windows wasi-sdk
+
+$env:WASI_SDK_PATH = "$InstallDir\wasi-sdk"
+"29.0" | Set-Content -Path "$env:WASI_SDK_PATH\WASI-SDK-VERSION-29.0" -NoNewline
+[System.Environment]::SetEnvironmentVariable("WASI_SDK_PATH", $env:WASI_SDK_PATH, "User")
+```
+
+Open a **new** terminal so `WASI_SDK_PATH` is picked up, then confirm:
+
+```powershell
+echo $env:WASI_SDK_PATH
+Test-Path "$env:WASI_SDK_PATH\bin\clang.exe"
+Get-Content "$env:WASI_SDK_PATH\WASI-SDK-VERSION-29.0"
+```
+
+More background: [NativeAOT-LLVM prerequisites](https://github.com/dotnet/runtimelab/blob/feature/NativeAOT-LLVM/docs/using-nativeaot/prerequisites.md).
+
+---
+
+### Visual Studio (optional, Windows)
+
+Use this only on Windows if you want IDE debugging and project templates. Command-line
+publish works with the **.NET SDK** and **WASI SDK** alone on every platform.
 
 - **Visual Studio 2026:** [Visual Studio downloads](https://visualstudio.microsoft.com/) -
   install the workload that includes **.NET desktop development** and **WebAssembly /
   Native AOT** support as offered for your edition.
 - **Visual Studio 2022:** [Visual Studio 2022 downloads](https://visualstudio.microsoft.com/vs/) -
-  do not rely on the IDE alone for [**`wasi-wasm`**](https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-windows.tar.gz). Install the **.NET SDK**, install the
-  [NativeAOT-LLVM WASI prerequisites](https://github.com/dotnet/runtimelab/blob/feature/NativeAOT-LLVM/docs/using-nativeaot/prerequisites.md),
-  and run **`dotnet publish`** with **`-r wasi-wasm`** from a terminal.
+  do not rely on the IDE alone for **`wasi-wasm`**. Install the **.NET SDK**, install
+  [WASI SDK](#wasi-sdk), and run **`dotnet publish`** with **`-r wasi-wasm`** from a
+  terminal.
 
-If you do **not** want to upgrade Visual Studio beyond 2022, use the **.NET SDK** and
-**`dotnet publish`** (below) — you do not need Visual Studio 2026 for a successful
-CLI build.
+If you do **not** want to upgrade Visual Studio beyond 2022, use the **.NET SDK**,
+**WASI SDK**, and **`dotnet publish`** (below) — you do not need Visual Studio 2026 for
+a successful CLI build on Windows. On **Linux and macOS**, use the CLI only; Visual
+Studio is not required.
+
+---
+
+### Publish csstool (Release, wasi-wasm)
+
+From a shell with **`dotnet`** on PATH and **`WASI_SDK_PATH`** set (see [WASI SDK](#wasi-sdk)),
+`cd` to your clone of this repository (or `SneezeSDK/CS` if the C# tree lives inside the
+multi-language **SneezeSDK** repo).
+
+**From the repo root (Linux, macOS, or Windows):**
+
+```sh
+dotnet publish examples/csstool/csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile examples/csstool/nuget.config
+```
+
+**Or from `examples/csstool`:**
+
+```sh
+dotnet publish csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile nuget.config
+```
+
+Copy the published module into the fabric layout:
+
+```sh
+# Linux / macOS:
+cp bin/Release/net10.0/wasi-wasm/publish/module_cs.wasm wasm/module_cs.wasm
+
+# Windows (cmd or PowerShell):
+copy bin\Release\net10.0\wasi-wasm\publish\module_cs.wasm wasm\module_cs.wasm
+```
+
+**Or from the repo root with Make (Linux / macOS):**
+
+```sh
+make
+```
+
+That runs the same publish and copies to `examples/csstool/wasm/module_cs.wasm`. Pass
+**`--configfile examples/csstool/nuget.config`** on the first `dotnet publish` if `make`
+fails to restore the NativeAOT-LLVM packages.
+
+Output artifact: `examples/csstool/bin/Release/net10.0/wasi-wasm/publish/module_cs.wasm`
+
+Copy the published `.wasm` into your fabric's `wasm/` folder (for example
+`wasm/module_cs.wasm`), point `cswasm.json` `Modules` at that URL, and deploy
+`assets/Stool.glb` beside the manifest the same way as the C **cstool** example.
 
 ---
 
@@ -212,41 +359,6 @@ fabric, so `Stool.glb` sits under `assets/` beside `cswasm.json`.
   an `(offset, length)` pair into guest memory, so the bytes must hold still across
   the synchronous `Call`. `PACKET` owns that scratch and releases it in `Send`.
 
-## 10.0 Building csstool with .NET
-
-The **csstool** example is the C# twin of the single-stool fabric: build a
-standalone `.wasm` guest and deploy it beside `cswasm.json` and `assets/Stool.glb`.
-
-You can compile from the **.NET SDK on the command line** (no Visual Studio IDE
-required). Full **WASI Native AOT** integration in Visual Studio targets
-**Visual Studio 2026**. If you stay on **Visual Studio 2022** and do not want to
-upgrade, install the **.NET SDK** and run **`dotnet publish`** from a terminal
-instead of relying on the VS 2022 IDE alone.
-
-### Publish csstool (Release, wasi-wasm)
-
-From a shell with `dotnet` on PATH, `cd` to your clone of this repository (or
-`SneezeSDK/CS` if the C# tree lives inside the multi-language **SneezeSDK** repo).
-
-**From the repo root:**
-
-```sh
-dotnet publish examples/csstool/csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile examples/csstool/nuget.config
-```
-
-**Or from `examples/csstool`:**
-
-```sh
-dotnet publish csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile nuget.config
-copy bin/Release/net10.0/wasi-wasm/publish/module_cs.wasm wasm/module_cs.wasm
-```
-
-On Linux or macOS, use `cp` instead of `copy` for the last line.
-
-Copy the published `.wasm` into your fabric's `wasm/` folder (for example
-`wasm/module_cs.wasm`), point `cswasm.json` `Modules` at that URL, and deploy
-`assets/Stool.glb` beside the manifest the same way as the C **cstool** example.
-
 ## Compiling it
 
 C# reaches WebAssembly through **NativeAOT-LLVM**, which is experimental and
@@ -255,31 +367,16 @@ lives outside the shipped SDK (`dotnet/runtimelab`, branch
 
 1. The **.NET 10 SDK**. `WasmImportLinkageAttribute`, which turns the
    `Sneeze.Call` P/Invoke into a real wasm import, is a .NET 9+ API.
-2. The **NativeAOT-LLVM prerequisites** (WASI SDK for linking); see
-   [prerequisites](https://github.com/dotnet/runtimelab/blob/feature/NativeAOT-LLVM/docs/using-nativeaot/prerequisites.md).
+2. The **WASI SDK 29.0** — install steps for [Linux, macOS, and Windows](#wasi-sdk) above.
 3. The **dotnet-experimental feed**, already configured in
    `examples/csstool/nuget.config`, which is where the two `ILCompiler.LLVM`
    packages referenced by `csstool.csproj` come from.
-
-From `examples/csstool`:
-
-```sh
-dotnet publish -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1
-copy bin/Release/net10.0/wasi-wasm/publish/module_cs.wasm wasm/module_cs.wasm
-```
 
 The **wasi-wasm** RID is the one to use, but the triple matters. NativeAOT-LLVM
 defaults to `wasm32-unknown-wasip2`, which links a *component* whose type section
 cannot encode the custom `Sneeze` import; `wasm32-unknown-wasip1` emits a plain
 core module instead. `csstool.csproj` also drops the component-type WIT the WASI
 linker would otherwise embed (target `DropWasiComponentType`).
-
-Or from the repo root with Make (same RID and triple), which copies to
-`examples/csstool/wasm/module_cs.wasm` and `build/module_cs.wasm`:
-
-```sh
-make
-```
 
 If restore fails with `Microsoft.NET.ILLink.Tasks` >= 10.0.12 missing, the repo
 root `Directory.Build.props` pins 10.0.10 until that package ships on nuget.org.
