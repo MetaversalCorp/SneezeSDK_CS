@@ -225,25 +225,23 @@ instead of relying on the VS 2022 IDE alone.
 
 ### Publish csstool (Release, wasi-wasm)
 
-From a shell with `dotnet` on PATH, run (adjust the repo root if yours is not under
-`OMB`):
+From a shell with `dotnet` on PATH, `cd` to your clone of this repository (or
+`SneezeSDK/CS` if the C# tree lives inside the multi-language **SneezeSDK** repo).
 
-```bat
-dotnet publish "C:\Dev\OMB\SneezeSDK\CS\examples\csstool\csstool.csproj" -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1
+**From the repo root:**
+
+```sh
+dotnet publish examples/csstool/csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile examples/csstool/nuget.config
 ```
 
-Equivalent when the C# tree lives under **`SneezeSDK\CS`** next to the other language
-SDKs:
+**Or from `examples/csstool`:**
 
-```bat
-dotnet publish "C:\Dev\RP1\SneezeSDK\CS\examples\csstool\csstool.csproj" -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1
+```sh
+dotnet publish csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile nuget.config
+copy bin/Release/net10.0/wasi-wasm/publish/module_cs.wasm wasm/module_cs.wasm
 ```
 
-When you use this standalone repository (**`SneezeSDK_CS`**), from the repo root:
-
-```bat
-dotnet publish examples\csstool\csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile examples\csstool\nuget.config
-```
+On Linux or macOS, use `cp` instead of `copy` for the last line.
 
 Copy the published `.wasm` into your fabric's `wasm/` folder (for example
 `wasm/module_cs.wasm`), point `cswasm.json` `Modules` at that URL, and deploy
