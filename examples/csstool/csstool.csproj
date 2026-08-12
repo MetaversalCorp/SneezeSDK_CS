@@ -25,23 +25,9 @@
       <IlcLlvmExceptionHandlingModel>emulated</IlcLlvmExceptionHandlingModel>
    </PropertyGroup>
 
-   <!-- NativeAOT-LLVM 10.0 ships host packages for linux-x64, linux-arm64, and win-x64 (not macOS). -->
-   <Target Name="FailOnUnsupportedHost"
-           BeforeTargets="Restore"
-           Condition="$([MSBuild]::IsOSPlatform('OSX'))">
-      <Error Text="NativeAOT-LLVM 10.0 has no macOS host packages. On Mac, run: ./scripts/build-wasm-mac.sh (or make mac). On Linux/Windows, run dotnet publish normally. See README.md." />
-   </Target>
-
    <ItemGroup>
       <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
-      <PackageReference Include="runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
-   </ItemGroup>
-
-   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
       <PackageReference Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
-   </ItemGroup>
-   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
-      <PackageReference Include="runtime.win-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
    </ItemGroup>
 
    <ItemGroup>
