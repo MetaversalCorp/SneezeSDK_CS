@@ -149,10 +149,16 @@ To build **`module_cs.wasm` on your Mac** anyway, use [Lima](https://github.com/
 to run the Linux publish in a local Ubuntu VM (your repo stays on the Mac filesystem):
 
 ```sh
-brew install lima
+arch -arm64 brew install lima
 cd ~/Dev/RP1/SneezeSDK_CS
 chmod +x scripts/build-wasm-mac.sh
 make mac
+```
+
+If `make mac` fails with **missing separator**, pull the latest Makefile (it must use tab-indented recipes for macOS BSD `make`), or run the script directly:
+
+```sh
+./scripts/build-wasm-mac.sh
 ```
 
 First run creates the VM and installs .NET 10 + WASI SDK inside it (several minutes).
