@@ -23,19 +23,20 @@
       <StackTraceSupport>false</StackTraceSupport>
       <WasmEnableExceptionHandling>false</WasmEnableExceptionHandling>
       <IlcLlvmExceptionHandlingModel>emulated</IlcLlvmExceptionHandlingModel>
-      <!-- ILCompiler.LLVM has no osx-arm64 host package; force x64 (Rosetta on Apple Silicon). -->
-      <NETCoreSdkPortableRuntimeIdentifier Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-x64</NETCoreSdkPortableRuntimeIdentifier>
-      <IlcHostArch Condition="$([MSBuild]::IsOSPlatform('OSX'))">x64</IlcHostArch>
    </PropertyGroup>
+
+   <!-- NativeAOT-LLVM 10.0 ships host packages for linux-x64 and win-x64 only (not macOS). -->
+   <Target Name="FailOnUnsupportedHost"
+           BeforeTargets="Restore"
+           Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+      <Error Text="NativeAOT-LLVM 10.0 has no macOS host packages (runtime.osx-x64 / osx-arm64.Microsoft.DotNet.ILCompiler.LLVM). Publish wasi-wasm on Linux x64 or Windows x64, then copy module_cs.wasm to the Mac. See README.md." />
+   </Target>
 
    <ItemGroup>
       <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
       <PackageReference Include="runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
    </ItemGroup>
 
-   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
-      <PackageReference Include="runtime.osx-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
-   </ItemGroup>
    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
       <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
    </ItemGroup>
