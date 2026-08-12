@@ -14,14 +14,14 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOST_ARCH="$(uname -m)"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
    echo "This script is for macOS only. On Linux or Windows, run: make" >&2
    exit 1
 fi
 
-if [[ "$HOST_ARCH" == "arm64" ]]; then
+# Rosetta terminals report uname -m=x86_64 on Apple Silicon; use sysctl instead.
+if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" == "1" ]]; then
    LIMA_CONFIG="${REPO_ROOT}/scripts/lima.yaml"
    INSTANCE="${LIMA_INSTANCE:-sneeze-wasm}"
 else
@@ -40,8 +40,8 @@ if limactl list -q 2>/dev/null | grep -qx "$INSTANCE"; then
    limactl start "$INSTANCE" >/dev/null 2>&1 || true
 else
    echo "Creating Lima VM '$INSTANCE' (first run downloads Ubuntu + .NET + WASI SDK)..."
-   echo "If a previous attempt failed with 'unsupported arch: x86_64', delete it first:"
-   echo "  limactl delete sneeze-wasm"
+   echo "If a previous attempt failed with 'unsupported arch: x86_64', delete broken VMs first:"
+   echo "  limactl delete sneeze-wasm sneeze-wasm-x64"
    limactl start --name="$INSTANCE" "$LIMA_CONFIG"
 fi
 

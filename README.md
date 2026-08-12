@@ -158,12 +158,14 @@ make mac
 ```
 
 If a previous attempt failed with **`unsupported arch: x86_64`**, delete the broken VM
-and retry:
+and retry (Rosetta terminals pick the wrong VM unless you pull the latest script):
 
 ```sh
-limactl delete sneeze-wasm
+limactl delete sneeze-wasm sneeze-wasm-x64
 ./scripts/build-wasm-mac.sh
 ```
+
+You should see **`sneeze-wasm`** (arm64), not `sneeze-wasm-x64`, on Apple Silicon.
 
 First run creates the VM and installs .NET 10 + WASI SDK inside it (several minutes).
 Later runs are incremental. Output: `examples/csstool/wasm/module_cs.wasm`.
