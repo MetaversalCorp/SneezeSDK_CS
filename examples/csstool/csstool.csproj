@@ -29,7 +29,7 @@
    <Target Name="FailOnUnsupportedHost"
            BeforeTargets="Restore"
            Condition="$([MSBuild]::IsOSPlatform('OSX'))">
-      <Error Text="NativeAOT-LLVM 10.0 has no macOS host packages (runtime.osx-x64 / osx-arm64.Microsoft.DotNet.ILCompiler.LLVM). Publish wasi-wasm on Linux x64 or Windows x64, then copy module_cs.wasm to the Mac. See README.md." />
+      <Error Text="NativeAOT-LLVM 10.0 has no macOS host packages. On Mac, run: ./scripts/build-wasm-mac.sh (or make mac). On Linux/Windows, run dotnet publish normally. See README.md." />
    </Target>
 
    <ItemGroup>

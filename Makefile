@@ -29,6 +29,10 @@ TRIPLE    := wasm32-unknown-wasip1
 
 all: $(TARGET)
 
+# macOS: NativeAOT-LLVM 10.0 has no host packages; build via Lima Linux VM.
+mac:
+> ./scripts/build-wasm-mac.sh
+
 $(TARGET): $(wildcard src/*.cs) $(wildcard examples/csstool/src/*.cs) | $(BUILD) $(WASM_DIR)
 > $(DOTNET) publish $(EXAMPLE) -r $(RID) -c $(CONFIG) -p:DebugType=none -p:IlcLlvmTarget=$(TRIPLE)
 > cp $(PUBLISH)/module_cs.wasm $@
@@ -45,4 +49,4 @@ clean:
 > rm -rf src/bin src/obj
 > rm -rf examples/csstool/bin examples/csstool/obj
 
-.PHONY: all clean
+.PHONY: all mac clean
