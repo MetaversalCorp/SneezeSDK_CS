@@ -30,8 +30,8 @@ TRIPLE    := wasm32-unknown-wasip1
 all: $(TARGET)
 
 # macOS: NativeAOT-LLVM 10.0 has no host packages; build via Lima Linux VM.
-mac:
-> ./scripts/build-wasm-mac.sh
+# Semicolon recipe — works with BSD make (default on macOS) and GNU make.
+mac: ; ./scripts/build-wasm-mac.sh
 
 $(TARGET): $(wildcard src/*.cs) $(wildcard examples/csstool/src/*.cs) | $(BUILD) $(WASM_DIR)
 > $(DOTNET) publish $(EXAMPLE) -r $(RID) -c $(CONFIG) -p:DebugType=none -p:IlcLlvmTarget=$(TRIPLE)
