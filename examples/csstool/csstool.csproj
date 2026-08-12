@@ -23,11 +23,24 @@
       <StackTraceSupport>false</StackTraceSupport>
       <WasmEnableExceptionHandling>false</WasmEnableExceptionHandling>
       <IlcLlvmExceptionHandlingModel>emulated</IlcLlvmExceptionHandlingModel>
+      <!-- ILCompiler.LLVM has no osx-arm64 host package; force x64 (Rosetta on Apple Silicon). -->
+      <NETCoreSdkPortableRuntimeIdentifier Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-x64</NETCoreSdkPortableRuntimeIdentifier>
+      <IlcHostArch Condition="$([MSBuild]::IsOSPlatform('OSX'))">x64</IlcHostArch>
    </PropertyGroup>
 
    <ItemGroup>
       <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
-      <PackageReference Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
+      <PackageReference Include="runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
+   </ItemGroup>
+
+   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+      <PackageReference Include="runtime.osx-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
+   </ItemGroup>
+   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+      <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
+   </ItemGroup>
+   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+      <PackageReference Include="runtime.win-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-*" />
    </ItemGroup>
 
    <ItemGroup>
