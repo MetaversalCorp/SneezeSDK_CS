@@ -146,7 +146,9 @@ NativeAOT-LLVM 10.0 host packages for **Linux x64** and **Windows x64** only (no
 `runtime.osx-*` packages on the experimental feed).
 
 To build **`module_cs.wasm` on your Mac** anyway, use [Lima](https://github.com/lima-vm/lima)
-to run the Linux publish in a local Ubuntu VM (your repo stays on the Mac filesystem):
+to run the Linux publish in a local Ubuntu VM (your repo stays on the Mac filesystem).
+On **Apple Silicon**, Lima uses a native **arm64** Ubuntu VM (not x86_64 — the VZ driver
+does not support x86_64 guests on ARM Macs).
 
 ```sh
 arch -arm64 brew install lima
@@ -155,9 +157,11 @@ chmod +x scripts/build-wasm-mac.sh
 make mac
 ```
 
-If `make mac` fails with **missing separator**, pull the latest Makefile (it must use tab-indented recipes for macOS BSD `make`), or run the script directly:
+If a previous attempt failed with **`unsupported arch: x86_64`**, delete the broken VM
+and retry:
 
 ```sh
+limactl delete sneeze-wasm
 ./scripts/build-wasm-mac.sh
 ```
 

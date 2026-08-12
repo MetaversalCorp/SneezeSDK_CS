@@ -1,14 +1,13 @@
-# Lima VM for NativeAOT-LLVM wasi-wasm builds on macOS.
-# NativeAOT-LLVM 10.0 has no macOS host packages; this runs the Linux x64
-# toolchain inside an x86_64 Ubuntu VM (Rosetta-backed on Apple Silicon).
+# Lima VM for NativeAOT-LLVM wasi-wasm builds on macOS (Apple Silicon).
+# Uses native aarch64 Ubuntu + linux-arm64 ILCompiler host packages.
 #
-# First use: brew install lima && ./scripts/build-wasm-mac.sh
+# First use: arch -arm64 brew install lima && ./scripts/build-wasm-mac.sh
 
 minimumLimaVersion: 0.8.0
 
 images:
-  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img"
-    arch: "x86_64"
+  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
 
 cpus: 4
 memory: 8GiB
@@ -36,8 +35,8 @@ provision:
       if [ ! -d "$HOME/wasi-sdk-install/wasi-sdk" ]; then
         mkdir -p "$HOME/wasi-sdk-install"
         cd "$HOME/wasi-sdk-install"
-        curl -LO https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux.tar.gz
-        tar xzf wasi-sdk-29.0-x86_64-linux.tar.gz
-        mv wasi-sdk-29.0-x86_64-linux wasi-sdk
+        curl -LO https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-arm64-linux.tar.gz
+        tar xzf wasi-sdk-29.0-arm64-linux.tar.gz
+        mv wasi-sdk-29.0-arm64-linux wasi-sdk
         echo "29.0" > wasi-sdk/WASI-SDK-VERSION-29.0
       fi

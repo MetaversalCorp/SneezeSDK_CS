@@ -2,11 +2,10 @@
 # Build module_cs.wasm on macOS via a local Lima Linux VM.
 #
 # NativeAOT-LLVM 10.0 does not ship macOS host packages. This script runs the
-# same Linux x64 publish you would run on a remote box, but keeps everything on
-# your Mac (one command after Lima is installed).
+# Linux publish inside Lima (aarch64 on Apple Silicon, x86_64 on Intel Mac).
 #
 # Prerequisites (once):
-#   brew install lima
+#   arch -arm64 brew install lima    # Apple Silicon — use native ARM Homebrew
 #
 # Usage (from repo root):
 #   ./scripts/build-wasm-mac.sh
@@ -15,29 +14,38 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-INSTANCE="${LIMA_INSTANCE:-sneeze-wasm}"
-LIMA_CONFIG="${REPO_ROOT}/scripts/lima.yaml"
+HOST_ARCH="$(uname -m)"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
    echo "This script is for macOS only. On Linux or Windows, run: make" >&2
    exit 1
 fi
 
+if [[ "$HOST_ARCH" == "arm64" ]]; then
+   LIMA_CONFIG="${REPO_ROOT}/scripts/lima.yaml"
+   INSTANCE="${LIMA_INSTANCE:-sneeze-wasm}"
+else
+   LIMA_CONFIG="${REPO_ROOT}/scripts/lima-x64.yaml"
+   INSTANCE="${LIMA_INSTANCE:-sneeze-wasm-x64}"
+fi
+
 if ! command -v limactl >/dev/null 2>&1; then
    echo "Lima is required to build wasi-wasm on macOS." >&2
-   echo "Install it with: brew install lima" >&2
+   echo "Install it with: arch -arm64 brew install lima" >&2
    echo "Then re-run: $0" >&2
    exit 1
 fi
 
-if ! limactl list -q 2>/dev/null | grep -qx "$INSTANCE"; then
-   echo "Creating Lima VM '$INSTANCE' (first run downloads Ubuntu + .NET + WASI SDK)..."
-   limactl start --name="$INSTANCE" "$LIMA_CONFIG"
-else
+if limactl list -q 2>/dev/null | grep -qx "$INSTANCE"; then
    limactl start "$INSTANCE" >/dev/null 2>&1 || true
+else
+   echo "Creating Lima VM '$INSTANCE' (first run downloads Ubuntu + .NET + WASI SDK)..."
+   echo "If a previous attempt failed with 'unsupported arch: x86_64', delete it first:"
+   echo "  limactl delete sneeze-wasm"
+   limactl start --name="$INSTANCE" "$LIMA_CONFIG"
 fi
 
-echo "Publishing wasi-wasm inside Lima VM..."
+echo "Publishing wasi-wasm inside Lima VM ($INSTANCE)..."
 limactl shell "$INSTANCE" -- bash -lc "
    set -euo pipefail
    export PATH=\"\$HOME/.dotnet:\$PATH\"
