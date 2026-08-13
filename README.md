@@ -28,11 +28,13 @@ src/
 The **csstool** example is the C# twin of the single-stool fabric: build a
 standalone `.wasm` guest and deploy it beside `cswasm.json` and `assets/Stool.glb`.
 
-You can compile from the **.NET SDK on the command line** on **Linux, macOS, or
-Windows** (no Visual Studio IDE required). Full **WASI Native AOT** integration in
-Visual Studio targets **Visual Studio 2026** on Windows. If you stay on **Visual
-Studio 2022**, install the **.NET SDK** and **WASI SDK** and run **`dotnet publish`**
-from a terminal instead of relying on the VS 2022 IDE alone.
+You can compile from the **.NET SDK on the command line** on **Linux or Windows**
+(no Visual Studio IDE required). On **macOS**, NativeAOT-LLVM 10.0 has no host
+packages — use **`make mac`** or **`./scripts/build-wasm-mac.sh`** (Lima Linux VM;
+see [macOS](#macos-build-via-lima)). Full **WASI Native AOT** integration in Visual
+Studio targets **Visual Studio 2026** on Windows. If you stay on **Visual Studio 2022**,
+install the **.NET SDK** and **WASI SDK** and run **`dotnet publish`** from a terminal
+instead of relying on the VS 2022 IDE alone.
 
 ### Prerequisites
 
@@ -44,6 +46,7 @@ and check each one:
 | **Git** | Clones the SDK and example sources | `git --version` | any |
 | **.NET SDK** | Restores, builds, and publishes `wasi-wasm` Native AOT output | `dotnet --version` | 10.0 (this repo targets `net10.0`) |
 | **WASI SDK** | Links the final `module_cs.wasm` (clang + wasi-libc) | `test -x "$WASI_SDK_PATH/bin/clang"` | **29.0** — see [WASI SDK](#wasi-sdk) |
+| **Lima** (macOS only) | Runs the Linux x64 NativeAOT-LLVM toolchain locally | `limactl --version` | any — see [macOS build via Lima](#macos-build-via-lima) |
 | **Visual Studio 2026** (optional, Windows) | IDE integration for .NET / WASI Native AOT | Open **About Microsoft Visual Studio** | Install the workload that includes **.NET desktop development** and **WebAssembly / Native AOT** support as offered for your edition |
 | **Visual Studio 2022** (optional, Windows) | Older IDE; CLI publish is the supported path | Open **About Microsoft Visual Studio** | Use **.NET from the CLI** and publish with **`-r wasi-wasm`** (install [WASI SDK](#wasi-sdk)) |
 
@@ -136,6 +139,51 @@ echo "29.0" > "$WASI_SDK_PATH/WASI-SDK-VERSION-29.0"
 echo 'export WASI_SDK_PATH="$HOME/wasi-sdk-install/wasi-sdk"' >> ~/.zprofile
 ```
 
+#### macOS build via Lima
+
+**`dotnet publish` cannot run natively on macOS** for this project. NativeAOT-LLVM is
+the only .NET compiler with a WebAssembly backend, and its 10.0 host packages exist for
+**linux-x64**, **linux-arm64** and **win-x64** only — there is no `runtime.osx-*` build
+on the experimental feed. Stock NativeAOT (`Microsoft.DotNet.ILCompiler`) does run on
+macOS but has no wasm target, so it cannot produce `module_cs.wasm` either.
+
+To build on your Mac anyway, [Lima](https://github.com/lima-vm/lima) hosts the compiler
+in a local Ubuntu VM while the repo stays on the Mac filesystem. On Apple Silicon the VM
+is native **arm64**: Virtualization.framework cannot run x86_64 guests on ARM Macs.
+
+```sh
+arch -arm64 brew install lima
+cd ~/Dev/RP1/SneezeSDK_CS
+chmod +x scripts/build-wasm-mac.sh scripts/build-wasm-guest.sh
+make mac
+```
+
+The first run creates the VM and installs .NET 10 and the WASI SDK into `/opt` inside it,
+which takes several minutes. Later runs only publish. The output is
+`examples/csstool/wasm/module_cs.wasm`, and because `.gitignore` covers `*.wasm` you
+should confirm it with `ls` rather than `git status`.
+
+The toolchain deliberately lives in `/opt` rather than `$HOME`: Lima mounts your Mac home
+into the VM, so a WASI SDK installed under `~` would be the **macOS** build, and Linux
+cannot execute its `clang`.
+
+If an earlier attempt left a VM with the wrong architecture, delete it and retry:
+
+```sh
+limactl delete -f sneeze-wasm sneeze-wasm-x64
+./scripts/build-wasm-mac.sh
+```
+
+On a normal Linux box you can call the same inner script directly, pointing it at your
+own toolchain:
+
+```sh
+DOTNET_ROOT=/usr/share/dotnet WASI_SDK_PATH="$HOME/wasi-sdk-install/wasi-sdk" \
+  ./scripts/build-wasm-guest.sh
+```
+
+---
+
 #### Windows
 
 Run in **PowerShell** (Windows 10+ includes `tar`):
@@ -181,8 +229,8 @@ publish works with the **.NET SDK** and **WASI SDK** alone on every platform.
 
 If you do **not** want to upgrade Visual Studio beyond 2022, use the **.NET SDK**,
 **WASI SDK**, and **`dotnet publish`** (below) — you do not need Visual Studio 2026 for
-a successful CLI build on Windows. On **Linux and macOS**, use the CLI only; Visual
-Studio is not required.
+a successful CLI build on Windows. On **Linux**, use the CLI only; on **macOS**, use
+**`make mac`** (Lima). Visual Studio is not required on Unix.
 
 ---
 
@@ -192,13 +240,19 @@ From a shell with **`dotnet`** on PATH and **`WASI_SDK_PATH`** set (see [WASI SD
 `cd` to your clone of this repository (or `SneezeSDK/CS` if the C# tree lives inside the
 multi-language **SneezeSDK** repo).
 
-**From the repo root (Linux, macOS, or Windows):**
+**From the repo root (Linux or Windows):**
 
 ```sh
 dotnet publish examples/csstool/csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile examples/csstool/nuget.config
 ```
 
-**Or from `examples/csstool`:**
+**On macOS** (Lima VM — do not run `dotnet publish` directly):
+
+```sh
+make mac
+```
+
+**Or from `examples/csstool` (Linux / Windows):**
 
 ```sh
 dotnet publish csstool.csproj -r wasi-wasm -c Release -p:DebugType=none -p:IlcLlvmTarget=wasm32-unknown-wasip1 --configfile nuget.config
@@ -214,10 +268,11 @@ cp bin/Release/net10.0/wasi-wasm/publish/module_cs.wasm wasm/module_cs.wasm
 copy bin\Release\net10.0\wasi-wasm\publish\module_cs.wasm wasm\module_cs.wasm
 ```
 
-**Or from the repo root with Make (Linux / macOS):**
+**Or from the repo root with Make:**
 
 ```sh
-make
+make          # Linux
+make mac      # macOS (Lima)
 ```
 
 That runs the same publish and copies to `examples/csstool/wasm/module_cs.wasm`. Pass

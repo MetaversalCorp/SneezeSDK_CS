@@ -1,0 +1,5 @@
+# Shell scripts and Lima configs are consumed by Linux and macOS, where CRLF
+# breaks the interpreter line. Keep them LF regardless of the checkout platform.
+*.sh    text eol=lf
+*.yaml  text eol=lf
+Makefile text eol=lf

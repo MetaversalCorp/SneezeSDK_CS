@@ -1,0 +1,48 @@
+# Lima VM for NativeAOT-LLVM wasi-wasm builds on macOS (Apple Silicon).
+# Native aarch64 Ubuntu: Virtualization.framework cannot run x86_64 guests on
+# ARM Macs, and linux-arm64 ILCompiler.LLVM host packages exist for 10.0.
+#
+# First use: arch -arm64 brew install lima && ./scripts/build-wasm-mac.sh
+
+minimumLimaVersion: 0.8.0
+
+images:
+  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+
+cpus: 4
+memory: 8GiB
+disk: 40GiB
+
+mounts:
+  - location: "~"
+    writable: true
+
+# The guest home is the Mac home, so a toolchain installed under $HOME would be
+# the macOS build of .NET and WASI SDK - Mach-O binaries Linux cannot execute.
+# Everything the compiler needs therefore lives in /opt inside the VM.
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -euxo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update
+      apt-get install -y curl tar clang lld libicu-dev
+
+      if [ ! -x /opt/dotnet/dotnet ]; then
+        curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+        bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /opt/dotnet
+      fi
+
+      if [ ! -x /opt/wasi-sdk/bin/clang ]; then
+        cd /tmp
+        curl -fsSLO https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-arm64-linux.tar.gz
+        tar xzf wasi-sdk-29.0-arm64-linux.tar.gz
+        rm -rf /opt/wasi-sdk
+        mv wasi-sdk-29.0-arm64-linux /opt/wasi-sdk
+        echo "29.0" > /opt/wasi-sdk/WASI-SDK-VERSION-29.0
+      fi
+
+      mkdir -p /var/tmp/nuget /var/tmp/dotnet-cli-home
+      chmod 1777 /var/tmp/nuget /var/tmp/dotnet-cli-home
