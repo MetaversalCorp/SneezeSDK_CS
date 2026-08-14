@@ -22,20 +22,6 @@ src/
 +-- Sneeze_Instance.cs    the INSTANCE lifecycle, Alloc / Free / Notify, registry
 +-- Sneeze.csproj         the SDK class library
 ```
-
-## 10.0 Building csstool with .NET
-
-The **csstool** example is the C# twin of the single-stool fabric: build a
-standalone `.wasm` guest and deploy it beside `cswasm.json` and `assets/Stool.glb`.
-
-You can compile from the **.NET SDK on the command line** on **Linux or Windows**
-(no Visual Studio IDE required). On **macOS**, NativeAOT-LLVM 10.0 has no host
-packages — use **`make mac`** or **`./scripts/build-wasm-mac.sh`** (Lima Linux VM;
-see [macOS](#macos-build-via-lima)). Full **WASI Native AOT** integration in Visual
-Studio targets **Visual Studio 2026** on Windows. If you stay on **Visual Studio 2022**,
-install the **.NET SDK** and **WASI SDK** and run **`dotnet publish`** from a terminal
-instead of relying on the VS 2022 IDE alone.
-
 ### Prerequisites
 
 You need the following installed before publishing **csstool**. Open a terminal
@@ -96,6 +82,19 @@ Then create the version marker file the .NET toolchain looks for:
 ```sh
 echo "29.0" > "$WASI_SDK_PATH/WASI-SDK-VERSION-29.0"
 ```
+
+## 10.0 Building csstool with .NET
+
+The **csstool** example is the C# twin of the single-stool fabric: build a
+standalone `.wasm` guest and deploy it beside `cswasm.json` and `assets/Stool.glb`.
+
+You can compile from the **.NET SDK on the command line** on **Linux or Windows**
+(no Visual Studio IDE required). On **macOS**, NativeAOT-LLVM 10.0 has no host
+packages — use **`make mac`** or **`./scripts/build-wasm-mac.sh`** (Lima Linux VM;
+see [macOS](#macos-build-via-lima)). Full **WASI Native AOT** integration in Visual
+Studio targets **Visual Studio 2026** on Windows. If you stay on **Visual Studio 2022**,
+install the **.NET SDK** and **WASI SDK** and run **`dotnet publish`** from a terminal
+instead of relying on the VS 2022 IDE alone.
 
 Verify before publishing:
 
