@@ -22,6 +22,18 @@ WASM_DIR  := examples/csstool/wasm
 TARGET    := $(WASM_DIR)/module_cs.wasm
 NUGETCFG  := --configfile examples/csstool/nuget.config
 
+# The VERSION file is the source of truth for the SDK's release version. Pass it
+# through as -p: overrides so a make build carries exactly what the file says.
+# tr strips both line-ending bytes (CRLF-safe), matching SneezeSDK_C.
+SDK_VERSION       := $(strip $(shell tr -d '\r\n' < VERSION))
+SDK_VERSION_MAJOR := $(word 1,$(subst ., ,$(SDK_VERSION)))
+SDK_VERSION_MINOR := $(word 2,$(subst ., ,$(SDK_VERSION)))
+SDK_VERSION_PATCH := $(word 3,$(subst ., ,$(SDK_VERSION)))
+
+VERSION_PROPS := -p:SneezeSdkVersionMajor=$(SDK_VERSION_MAJOR) \
+                 -p:SneezeSdkVersionMinor=$(SDK_VERSION_MINOR) \
+                 -p:SneezeSdkVersionPatch=$(SDK_VERSION_PATCH)
+
 # The toolchain defaults to wasm32-unknown-wasip2, which produces a component
 # whose type section cannot carry the custom Sneeze import. Preview 1 gives a
 # plain core module, which is what the engine instantiates.
@@ -33,8 +45,8 @@ all: $(TARGET)
 mac:
 	./scripts/build-wasm-mac.sh
 
-$(TARGET): $(wildcard src/*.cs) $(wildcard examples/csstool/src/*.cs) | $(BUILD) $(WASM_DIR)
-	$(DOTNET) publish $(EXAMPLE) -r $(RID) -c $(CONFIG) -p:DebugType=none -p:IlcLlvmTarget=$(TRIPLE) $(NUGETCFG)
+$(TARGET): $(wildcard src/*.cs) $(wildcard examples/csstool/src/*.cs) VERSION | $(BUILD) $(WASM_DIR)
+	$(DOTNET) publish $(EXAMPLE) -r $(RID) -c $(CONFIG) -p:DebugType=none -p:IlcLlvmTarget=$(TRIPLE) $(NUGETCFG) $(VERSION_PROPS)
 	cp $(PUBLISH)/module_cs.wasm $@
 	cp $(PUBLISH)/module_cs.wasm $(BUILD)/module_cs.wasm
 
@@ -49,4 +61,7 @@ clean:
 	rm -rf src/bin src/obj
 	rm -rf examples/csstool/bin examples/csstool/obj
 
-.PHONY: all mac clean
+.PHONY: all mac clean version
+
+version:
+	@echo $(SDK_VERSION)

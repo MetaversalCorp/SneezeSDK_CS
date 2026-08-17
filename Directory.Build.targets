@@ -1,0 +1,60 @@
+<Project>
+
+   <!-- Inject SNEEZE_SDK_VERSION_* from the repo-root VERSION file (or -p: overrides).
+        Mirrors SneezeSDK_C's sneeze_version.h + Makefile -D injection. -->
+
+   <PropertyGroup>
+      <_SneezeVersionFile>$(MSBuildThisFileDirectory)VERSION</_SneezeVersionFile>
+   </PropertyGroup>
+
+   <Target Name="GenerateSneezeVersion"
+           BeforeTargets="CoreCompile">
+
+      <PropertyGroup Condition="'$(SneezeSdkVersionMajor)' == '' and '$(SneezeSdkVersionMinor)' == '' and '$(SneezeSdkVersionPatch)' == '' and Exists('$(_SneezeVersionFile)')">
+         <_SneezeVersionFromFile>$([System.IO.File]::ReadAllText('$(_SneezeVersionFile)').Trim())</_SneezeVersionFromFile>
+         <SneezeSdkVersionMajor>$([System.String]::Copy('$(_SneezeVersionFromFile)').Split('.')[0])</SneezeSdkVersionMajor>
+         <SneezeSdkVersionMinor>$([System.String]::Copy('$(_SneezeVersionFromFile)').Split('.')[1])</SneezeSdkVersionMinor>
+         <SneezeSdkVersionPatch>$([System.String]::Copy('$(_SneezeVersionFromFile)').Split('.')[2])</SneezeSdkVersionPatch>
+      </PropertyGroup>
+
+      <PropertyGroup Condition="'$(SneezeSdkVersionMajor)' == ''">
+         <SneezeSdkVersionMajor>0</SneezeSdkVersionMajor>
+      </PropertyGroup>
+      <PropertyGroup Condition="'$(SneezeSdkVersionMinor)' == ''">
+         <SneezeSdkVersionMinor>1</SneezeSdkVersionMinor>
+      </PropertyGroup>
+      <PropertyGroup Condition="'$(SneezeSdkVersionPatch)' == ''">
+         <SneezeSdkVersionPatch>0</SneezeSdkVersionPatch>
+      </PropertyGroup>
+
+      <PropertyGroup Condition="'$(SneezeSdkVersionString)' == ''">
+         <SneezeSdkVersionString>$(SneezeSdkVersionMajor).$(SneezeSdkVersionMinor).$(SneezeSdkVersionPatch)</SneezeSdkVersionString>
+      </PropertyGroup>
+
+      <ItemGroup>
+         <_SneezeVersionLines Include="// &lt;auto-generated />" />
+         <_SneezeVersionLines Include="// SDK release version from VERSION or -p:SneezeSdkVersion* at build time." />
+         <_SneezeVersionLines Include="namespace SNEEZE" />
+         <_SneezeVersionLines Include="{" />
+         <_SneezeVersionLines Include="   public static class SNEEZE_SDK_VERSION" />
+         <_SneezeVersionLines Include="   {" />
+         <_SneezeVersionLines Include="      public const int    Major  = $(SneezeSdkVersionMajor);" />
+         <_SneezeVersionLines Include="      public const int    Minor  = $(SneezeSdkVersionMinor);" />
+         <_SneezeVersionLines Include="      public const int    Patch  = $(SneezeSdkVersionPatch);" />
+         <_SneezeVersionLines Include="      public const string String = &quot;$(SneezeSdkVersionString)&quot;;" />
+         <_SneezeVersionLines Include="   }" />
+         <_SneezeVersionLines Include="}" />
+      </ItemGroup>
+
+      <WriteLinesToFile File="$(IntermediateOutputPath)Sneeze_Version.g.cs"
+                        Lines="@(_SneezeVersionLines)"
+                        Overwrite="true" />
+
+      <ItemGroup>
+         <Compile Include="$(IntermediateOutputPath)Sneeze_Version.g.cs" />
+         <FileWrites Include="$(IntermediateOutputPath)Sneeze_Version.g.cs" />
+      </ItemGroup>
+
+   </Target>
+
+</Project>
