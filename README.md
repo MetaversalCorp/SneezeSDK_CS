@@ -540,6 +540,22 @@ Three handle types recur throughout:
 | `NODE` | struct (ulong composed) | A live scene node's composed object index (16-bit class + 48-bit index). |
 | `SNEEZE_ABI_MAPOBJECT` | class | A guest-local map-object builder with fluent setters. |
 
+### SDK version
+
+This SDK's own release version, generated at build time from the repo-root
+`VERSION` file. Distinct from `SNEEZE_ABI.SNEEZE_ABI_VERSION`, which versions the
+wire framing and moves only on a breaking packet-format change. See
+[Versioning](#versioning).
+
+```csharp
+string RUNTIME.getSDKVersion ();           // "0.1.0" - baked in at compile time
+
+SNEEZE_SDK_VERSION.Major                     // 0
+SNEEZE_SDK_VERSION.Minor                     // 1
+SNEEZE_SDK_VERSION.Patch                     // 0
+SNEEZE_SDK_VERSION.String                    // "0.1.0"
+```
+
 ### Instance
 
 See SneezeSDK `docs/api/INSTANCE.md`. Subclass `INSTANCE` and override any subset;
@@ -722,6 +738,61 @@ On macOS, use **`make mac`** or **`./scripts/build-wasm-mac.sh`**, not
 
 ---
 
+## Versioning
+
+Two versions travel with a module, on separate axes:
+
+| Version | Declared in | Meaning | Moves when |
+|---------|-------------|---------|------------|
+| `SNEEZE_SDK_VERSION_*` | `VERSION` (this repo) | The release version of this C# binding | This SDK cuts a release |
+| `SNEEZE_ABI_VERSION` | `src/Sneeze_Abi.cs` (mirrors `sneeze_abi.h`) | The wire-framing version | The packet format breaks - never for adding a method |
+
+### Reading it
+
+```csharp
+using SNEEZE;
+
+public override void Open (FABRIC pFabric)
+{
+   pFabric.Console ().Log (RUNTIME.getSDKVersion ());   // "0.1.0"
+
+   if (SNEEZE_SDK_VERSION.Major >= 1)
+   {
+      // compile-time branch on the SDK release
+   }
+}
+```
+
+`getSDKVersion` returns a compile-time constant string — there is nothing to dispose.
+
+### Setting it
+
+The `VERSION` file at the repo root is the human-facing source of truth
+(currently `0.1.0`). **`Directory.Build.targets`** reads it before every compile and
+generates `Sneeze_Version.g.cs` with `SNEEZE_SDK_VERSION.Major` / `Minor` / `Patch` /
+`String`.
+
+Every build can override the numbers without editing any file:
+
+```bash
+dotnet publish examples/csstool/csstool.csproj -r wasi-wasm -c Release \
+  -p:SneezeSdkVersionMajor=1 -p:SneezeSdkVersionMinor=2 -p:SneezeSdkVersionPatch=0 \
+  ...
+```
+
+Pass `-p:SneezeSdkVersionString=1.2.0-rc1` when the label cannot be spelled from
+three integers alone.
+
+A `make` build reads `VERSION` and passes the three numbers through automatically:
+
+```bash
+make version        # print the version in VERSION
+make                # build with VERSION's numbers injected
+make mac            # same, via Lima on macOS
+```
+
+---
+
 ## Keeping the ABI in sync
 
 Unlike the C port, this repository does **not** `#include` `sneeze_abi.h` at compile
@@ -778,6 +849,8 @@ references.
   snapshot parser.
 - **`src/Sneeze_Instance.cs`** - the `INSTANCE` lifecycle base class and the
   `RUNTIME` registry plus `Alloc` / `Free` / `Notify` plumbing.
+- **`src/Sneeze_Version.cs`** + generated **`Sneeze_Version.g.cs`** - the SDK release
+  version constants and `RUNTIME.getSDKVersion ()`. See [Versioning](#versioning).
 
 ### Why wasip1, not wasip2
 
@@ -802,12 +875,15 @@ The `browser-wasm` RID targets Emscripten and emits JavaScript glue (`invoke_*`,
 SneezeSDK_CS/
 +-- README.md
 +-- LICENSE                     Apache 2.0
++-- VERSION                     SDK release version - source of truth (see Versioning)
 +-- Makefile                    Optional convenience wrapper around dotnet publish
 +-- Directory.Build.props       Pins ILLink.Tasks until 10.0.12 ships on nuget.org
++-- Directory.Build.targets     Generates SNEEZE_SDK_VERSION from VERSION
 +-- .gitignore
 +-- src/                        SDK implementation (compiled into every module)
 |   +-- Sneeze.csproj           The SDK class library (no toolchain packages)
 |   +-- Sneeze_Abi.cs           ABI mirror: types, enums, wire constants
+|   +-- Sneeze_Version.cs       getSDKVersion ()
 |   +-- Sneeze_Ffi.cs           Sneeze.Call import + PACKET writer
 |   +-- Sneeze_Json.cs          Minimal JSON reader (private; snapshot parsing only)
 |   +-- Sneeze_Snapshot.cs      Open-snapshot parse + typed views
