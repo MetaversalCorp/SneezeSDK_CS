@@ -1,4 +1,4 @@
-# SneezeSDK_CS - Guest C# SDK for Sneeze WASM Modules
+# SneezeSDK_CS
 
 SneezeSDK_CS is the guest-side C# binding for writing WebAssembly modules that run
 inside the Open Metaverse Browser, developed by the Open Metaverse Browser
