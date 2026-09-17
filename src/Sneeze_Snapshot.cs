@@ -14,8 +14,8 @@
 
 // The typed snapshot views. The engine pushes one immutable JSON document at
 // Open; Snapshot_Load parses it once (privately) into the module's single
-// snapshot store, before user code runs, and FABRIC hands out each section as a
-// read-only view (RESOURCE / CONTAINER / SIGNATURE / AGENT / SERVICE / MODULE),
+// snapshot store, before user code runs, and HOST hands out each section as a
+// read-only view (RESOURCE / CONTAINER / SIGNATURE / AGENT / MODULE),
 // plus LOCATION, a URL parser derived from RESOURCE's reference. A module never
 // touches the raw JSON: fields are private, read through getter methods. Every
 // field is defaulted, so a missing, partial, or rearranged blob yields empty
@@ -170,28 +170,6 @@ namespace SNEEZE
    }
 
    // ---------------------------------------------------------------------------
-   // SERVICE - a declared service: name/type/endpoint plus the module names it
-   // uses.
-   // ---------------------------------------------------------------------------
-
-   public sealed class SERVICE
-   {
-      internal string                                          m_sName     = "";
-      internal string                                          m_sType     = "";
-      internal string                                          m_sEndpoint = "";
-      internal string[]                                        m_aModule   = Array.Empty<string> ();
-
-      internal SERVICE ()
-      {
-      }
-
-      public string   Name     () { return m_sName; }
-      public string   Type     () { return m_sType; }
-      public string   Endpoint () { return m_sEndpoint; }
-      public string[] Modules  () { return m_aModule; }
-   }
-
-   // ---------------------------------------------------------------------------
    // MODULE - a declared wasm module (url + SRI hash).
    // ---------------------------------------------------------------------------
 
@@ -210,7 +188,7 @@ namespace SNEEZE
 
    // ---------------------------------------------------------------------------
    // LOCATION - a URL, split into its parts. Derived from RESOURCE's reference at
-   // Open (FABRIC::Location), but also constructable directly (LOCATION::New) so
+   // Open (HOST::Location), but also constructable directly (LOCATION::New) so
    // it doubles as a general URL parser, like the web's URL class. Read-only
    // getters mirror the web location: Href / Protocol / Host / Pathname / Origin.
    // ---------------------------------------------------------------------------
@@ -287,8 +265,10 @@ namespace SNEEZE
 
    // ---------------------------------------------------------------------------
    // SNAPSHOT_DATA - the whole Open snapshot parsed into owned records. SDK
-   // internal: FABRIC hands out its sections; a module never sees this aggregate
-   // or the raw JSON. Section field names match the pushed JSON keys.
+   // internal: HOST hands out its sections; a module never sees this aggregate or
+   // the raw JSON. Section field names match the pushed JSON keys. The fabric's
+   // declared services are not here - they are read on demand through
+   // HOST::Services.
    // ---------------------------------------------------------------------------
 
    internal sealed class SNAPSHOT_DATA
@@ -297,7 +277,6 @@ namespace SNEEZE
       internal CONTAINER                                       Container = new CONTAINER ();
       internal SIGNATURE                                       Signature = new SIGNATURE ();
       internal AGENT                                           Agent     = new AGENT ();
-      internal SERVICE[]                                       Services  = Array.Empty<SERVICE> ();
       internal MODULE[]                                        Modules   = Array.Empty<MODULE> ();
    }
 
@@ -350,39 +329,6 @@ namespace SNEEZE
       private static string Member_String (JSON? pObject, string sKey)
       {
          return Json_As_String (Json_Member (pObject, sKey));
-      }
-
-      private static SERVICE[] Services_Parse (JSON? pRoot)
-      {
-         JSON?     pServices = Json_Member (pRoot, "Services");
-         int       nService  = Json_Length (pServices);
-         SERVICE[] aService  = new SERVICE[nService];
-         int       nIz       = 0;
-
-         while (nIz < nService)
-         {
-            JSON?    pService  = Json_Index (pServices, nIz);
-            JSON?    pModules  = Json_Member (pService, "aModules");
-            int      nModule   = Json_Length (pModules);
-            SERVICE  pEntry    = new SERVICE ();
-            int      nIzModule = 0;
-
-            pEntry.m_sName     = Member_String (pService, "sName");
-            pEntry.m_sType     = Member_String (pService, "sType");
-            pEntry.m_sEndpoint = Member_String (pService, "sEndpoint");
-            pEntry.m_aModule   = new string[nModule];
-
-            while (nIzModule < nModule)
-            {
-               pEntry.m_aModule[nIzModule] = Json_As_String (Json_Index (pModules, nIzModule));
-               nIzModule++;
-            }
-
-            aService[nIz] = pEntry;
-            nIz++;
-         }
-
-         return aService;
       }
 
       private static MODULE[] Modules_Parse (JSON? pRoot)
@@ -439,8 +385,7 @@ namespace SNEEZE
          pStore.Agent.m_sPlatform        = Member_String (pAgent, "sPlatform");
          pStore.Agent.m_sLanguage        = Member_String (pAgent, "sLanguage");
 
-         pStore.Services = Services_Parse (pRoot);
-         pStore.Modules  = Modules_Parse  (pRoot);
+         pStore.Modules = Modules_Parse (pRoot);
 
          return pStore;
       }

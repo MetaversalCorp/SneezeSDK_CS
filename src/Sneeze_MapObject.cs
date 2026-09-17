@@ -13,7 +13,7 @@
 // limitations under the License.
 
 // SNEEZE_ABI_MAPOBJECT - the 528-byte map-object wire struct and its fluent
-// builder. Fill one, then hand it to SCENE::Node_Root / SCENE::Node_Open, which
+// builder. Fill one, then hand it to FABRIC::Node_Root / FABRIC::Node_Open, which
 // pass its (offset, length) to the host. Mirrors SneezeSDK/Rust/src/mapobject.rs
 // and the C++ port's sneeze_mapobject.cpp; the layout mirrors
 // SneezeSDK/include/sneeze_abi.h field for field.
@@ -21,7 +21,7 @@
 // The builder holds the wire bytes in a managed array rather than unmanaged
 // memory, so a guest never has to free one (the C SDK's MapObject_Free has no
 // twin here). The GC may move that array, so there is no Pointer () twin either:
-// SCENE pins the bytes for the duration of the call instead.
+// FABRIC pins the bytes for the duration of the call instead.
 
 using System;
 using System.Runtime.InteropServices;

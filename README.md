@@ -12,13 +12,15 @@ A guest module talks to the engine through exactly **one host import**
 hooks you need, and declare the seven exports once in a `SNEEZE_EXPORT` block with
 `[UnmanagedCallersOnly (EntryPoint = "...")]`.
 
-The object model is rooted at a **`FABRIC`**. The engine passes your `Open` hook a
-`FABRIC` handle keyed by fabric index; reach the singleton subsystems through it
-(`Console`, `Storage`, `Data`, `Scene`) and the immutable Open snapshot views
-(`Location`, `Resource`, `Container`, `Signature`, `Agent`, `Services`, `Modules`).
-Nodes are many per fabric, so a `NODE` carries its own composed index and is
-mutated by it. Builders are `SNEEZE_ABI_MAPOBJECT` values filled with fluent
-setters and then handed to `Scene.Node_Root` / `Scene.Node_Open`.
+The object model is rooted at a **`HOST`**. The engine passes your `Open` hook a
+`HOST` handle keyed by fabric index; reach the singleton subsystems through it
+(`Console`, `Storage`, `Data`, `Services`), the node-tree API (`Fabric`), the clock
+(`Chrono`, `Performance`, `Timer`), the network (`Network`, which opens `REQUEST`
+and `SOCKET` objects), and the immutable Open snapshot views (`Location`,
+`Resource`, `Container`, `Signature`, `Agent`, `Modules`). Nodes are many per
+fabric, so a `NODE` carries its own composed index and is mutated by it. Builders
+are `SNEEZE_ABI_MAPOBJECT` values filled with fluent setters and then handed to
+`Fabric.Node_Root` / `Fabric.Node_Open`.
 
 Building a module conceptually has one phase: **publish the SDK library plus your
 module source into a single standalone `.wasm`** with NativeAOT-LLVM. There is no
@@ -39,9 +41,10 @@ documentation exist:
 
 - **The SDK reference docs** - the cross-language API manual lives in the sibling
   **SneezeSDK** repository under `docs/`. Start at `docs/README.md`, then
-  `docs/api/*.md` - one page per class (`CONSOLE`, `STORAGE`, `DATA`, `SERVICE`,
-  `MAPOBJECT`, `FABRIC`, `NODE`, `INSTANCE`, `SNAPSHOT`, `LOCATION`, `RESOURCE`,
-  `CONTAINER`, `SIGNATURE`, `AGENT`, `MODULE`, `SCENE`). That manual carries the
+  `docs/api/*.md` - one page per class (`HOST`, `CONSOLE`, `STORAGE`, `DATA`,
+  `SERVICES`, `MAPOBJECT`, `FABRIC`, `NODE`, `MOMENT`, `CHRONO`, `PERFORMANCE`,
+  `TIMER`, `NETWORK`, `REQUEST`, `SOCKET`, `INSTANCE`, `SNAPSHOT`, `LOCATION`,
+  `RESOURCE`, `CONTAINER`, `SIGNATURE`, `AGENT`, `MODULE`). That manual carries the
   semantics; this README lists the C# spelling of every call that is implemented
   here.
 - **The canonical ABI** - `sneeze_abi.h` in the **SneezeSDK** repository is the
@@ -359,7 +362,7 @@ What you should see:
 | import | `wasi_snapshot_preview1.*` | WASI preview 1 syscalls linked by wasi-libc; the engine supplies them |
 | export | `Alloc` | Host allocates guest memory (to place the Open snapshot and event packets) |
 | export | `Free` | Host releases guest memory it allocated |
-| export | `Notify` | Host -> guest event entry point |
+| export | `Notify` | Host -> guest event entry point; decodes the packet and dispatches to `Timer`, `Request`, or one of the four `Socket_*` hooks |
 | export | `Init` | Module loaded, before any fabric |
 | export | `Open` | A fabric opened; loads the snapshot, calls your `Open` hook |
 | export | `Close` | A fabric closed; calls your `Close` hook |
@@ -403,16 +406,16 @@ using SNEEZE;
 
 internal sealed class MY_MODULE : INSTANCE
 {
-   public override void Open (FABRIC pFabric)
+   public override void Open (HOST pHost)
    {
       SNEEZE_ABI_MAPOBJECT pRoot = SNEEZE_ABI_MAPOBJECT.Physical ();
       NODE                 pNode;
 
-      pFabric.Console ().Log ("hello from wasm");
+      pHost.Console ().Log ("hello from wasm");
 
       pRoot.Name ("Stool").Reference ("assets/Stool.glb");
 
-      pNode = pFabric.Scene ().Node_Root (pRoot);
+      pNode = pHost.Fabric ().Node_Root (pRoot);
 
       if (pNode.IsValid ())
       {
@@ -448,7 +451,7 @@ internal static class SNEEZE_EXPORT
       Register ();
 
       RUNTIME.Snapshot_Load (nOffset, nSize);
-      RUNTIME.Instance_Get ().Open (new FABRIC (twFabricIx));
+      RUNTIME.Instance_Get ().Open (RUNTIME.Host_Acquire (twFabricIx));
    }
 
    // ... Alloc, Free, Notify, Init, Close, Shutdown
@@ -462,7 +465,10 @@ runs first in every export, exactly as the C++ macro does, so the instance is in
 place whichever export the engine reaches first.
 
 Because one WASM instance can serve several fabrics at once, key any per-fabric
-state you retain by `FABRIC.Index ()`.
+state you retain by `HOST.Index ()`. The SDK keeps a per-fabric `HOST` registry, so
+the handle passed to `Open`, to `Close`, and to every asynchronous callback in
+between is the same one. The `Close` export releases it: call `Host_Release` after
+your `Close` hook returns, as the example does.
 
 ### The fabric
 
@@ -520,10 +526,18 @@ followed by your `Console.Log` line. Anything logged as `Open trapped` or
   objects are valid until the next `Open`, which replaces the parsed store.
 - **Builders need no freeing.** `SNEEZE_ABI_MAPOBJECT` holds its 528 wire bytes in a
   managed array, so the C SDK's `MapObject_Free` has no twin here. The GC may move
-  that array, so `SCENE` pins the bytes for the duration of the call instead.
+  that array, so `FABRIC` pins the bytes for the duration of the call instead.
+  `MAP_SERVICE` (592 bytes) and `MOMENT` (44 bytes) work the same way.
 - **Text arguments are copied into unmanaged scratch.** The ABI passes strings as an
   `(offset, length)` pair into guest memory, so the bytes must hold still across the
   synchronous `Call`. `PACKET` owns that scratch and releases it in `Send`.
+- **`REQUEST` and `SOCKET` text getters never return null.** They return `""` when
+  the value is absent, matching the Rust and C++ ports. `REQUEST.Body` and
+  `SOCKET.Recv` return a `byte[]` (empty on failure), sized by a query call and then
+  read in one pass rather than probed.
+- **Handles are closed explicitly.** A `REQUEST` lives until `Close`; a `SOCKET`
+  stays readable after it closes and is released by `Free`. Both are also reclaimed
+  when the fabric closes, so a leak is bounded by the fabric.
 
 ---
 
@@ -532,13 +546,17 @@ followed by your `Console.Log` line. Anything logged as `Open trapped` or
 Semantics live in the sibling **SneezeSDK** repository under `docs/api/` (one page
 per class). Only the C# signatures implemented in this repo are given here.
 
-Three handle types recur throughout:
+These handle types recur throughout:
 
 | Type | Width | Meaning |
 |------|-------|---------|
-| `FABRIC` | struct (ulong index) | The SDK root handle, one per fabric, passed into `Open` / `Close`. |
+| `HOST` | struct (ulong index) | The SDK root handle, one per fabric, passed into `Open` / `Close`. |
 | `NODE` | struct (ulong composed) | A live scene node's composed object index (16-bit class + 48-bit index). |
+| `REQUEST` | struct (ulong handle) | One HTTP exchange, opened by `Network.Request_Open`, released by `Close`. |
+| `SOCKET` | struct (ulong handle) | One WebSocket connection, opened by `Network.Socket_Open`, released by `Free`. |
 | `SNEEZE_ABI_MAPOBJECT` | class | A guest-local map-object builder with fluent setters. |
+| `MAP_SERVICE` | class | A guest-local map-service builder, passed to `Fabric.Node_Map_Service`. |
+| `MOMENT` | class | A wall-clock value: both scalar forms plus both calendar breakdowns, filled by the host. |
 
 ### SDK version
 
@@ -548,32 +566,46 @@ wire framing and moves only on a breaking packet-format change. See
 [Versioning](#versioning).
 
 ```csharp
-string RUNTIME.getSDKVersion ();           // "0.1.0" - baked in at compile time
+string RUNTIME.getSDKVersion ();           // "0.2.0" - baked in at compile time
 
 SNEEZE_SDK_VERSION.Major                     // 0
 SNEEZE_SDK_VERSION.Minor                     // 1
 SNEEZE_SDK_VERSION.Patch                     // 0
-SNEEZE_SDK_VERSION.String                    // "0.1.0"
+SNEEZE_SDK_VERSION.String                    // "0.2.0"
 ```
 
 ### Instance
 
 See SneezeSDK `docs/api/INSTANCE.md`. Subclass `INSTANCE` and override any subset;
-unoverridden hooks are no-ops. Key per-fabric state by `FABRIC.Index ()`.
+unoverridden hooks are no-ops. Key per-fabric state by `HOST.Index ()`.
 
 ```csharp
 public class INSTANCE
 {
    public virtual void Init ();
-   public virtual void Open  (FABRIC pFabric);
-   public virtual void Close (FABRIC pFabric);
+   public virtual void Open  (HOST pHost);
+   public virtual void Close (HOST pHost);
    public virtual void Shutdown ();
+
+   public virtual void Timer   (HOST pHost, ulong twTimerIx, ulong qwParam);
+   public virtual void Request (HOST pHost, REQUEST pRequest, bool bSuccess);
+
+   public virtual void Socket_Opened   (HOST pHost, SOCKET pSocket);
+   public virtual void Socket_Received (HOST pHost, SOCKET pSocket, bool bBinary, long nSize);
+   public virtual void Socket_Failed   (HOST pHost, SOCKET pSocket);
+   public virtual void Socket_Closed   (HOST pHost, SOCKET pSocket, int wCode, bool bClean);
 }
 ```
 
+The five asynchronous hooks arrive on the engine thread that drives the module, one
+at a time per fabric. `Request` fires once per sent request; the four `Socket_*`
+hooks mirror the browser's `open` / `message` / `error` / `close` events. All of them
+are dispatched from `RUNTIME.Notify`, so a module that forwards that export gets
+them for free.
+
 ### Console
 
-Reach it through `pFabric.Console ()`. See SneezeSDK `docs/api/CONSOLE.md`.
+Reach it through `pHost.Console ()`. See SneezeSDK `docs/api/CONSOLE.md`.
 
 ```csharp
 void Log             (string? sText);
@@ -614,10 +646,22 @@ bool    Has (string? sPath);
 string? Get (string? sPath);
 ```
 
+### Services
+
+See SneezeSDK `docs/api/SERVICES.md`. Reached through `pHost.Services ()`. Keyed by
+service name; `Get` hands back the named service's whole JSON object as text (or
+`null` when the fabric declares no such service), which the guest parses itself - a
+service carries whatever fields its author chose.
+
+```csharp
+bool    Has (string? sName);
+string? Get (string? sName);
+```
+
 ### Map-object builder
 
 See SneezeSDK `docs/api/MAPOBJECT.md`. Factory methods allocate a builder; fill it
-with fluent setters, hand it to `Scene.Node_Root` / `Scene.Node_Open`, then let it
+with fluent setters, hand it to `Fabric.Node_Root` / `Fabric.Node_Open`, then let it
 be collected. `dwColor` is `0xRRGGBB`, packed into `fColor`'s bits.
 
 ```csharp
@@ -645,34 +689,200 @@ SNEEZE_ABI_MAPOBJECT Properties_Celestial (float fMass, float fGravity, uint dwC
 SNEEZE_ABI_MAPOBJECT Properties_Light     (float fOpeningAngle, float fFalloffAngle, uint dwColor, float fBrightness);
 ```
 
-### Scene / Fabric / Node
+### Map-service builder
 
-See SneezeSDK `docs/api/SCENE.md`, `docs/api/FABRIC.md`, `docs/api/NODE.md`.
-`Scene` is reached through `pFabric.Scene ()`.
+See SneezeSDK `docs/api/FABRIC.md`. A 592-byte builder describing the map service a
+fabric's nodes come from, handed to `Fabric.Node_Map_Service`.
 
 ```csharp
-NODE Node_Root (SNEEZE_ABI_MAPOBJECT pObject);
-NODE Node_Map  (string? sPath);
-NODE Node_Open (SNEEZE_ABI_MAPOBJECT pObject);
-bool Node_Close (NODE pNode);
+static MAP_SERVICE New ();
 
-ulong  Composed  ();
-ushort Class     ();
-ulong  ObjectIx  ();
-bool   IsValid   ();
-void   Position  (double dX, double dY, double dZ);
-void   Scale     (double dScale);
+MAP_SERVICE Namespace (string? sNamespace);
+MAP_SERVICE Service   (string? sService);
+MAP_SERVICE Connect   (string? sConnect);
+MAP_SERVICE RootUrl   (string? sRootUrl);
+MAP_SERVICE Auth      (bool bAuth);
+MAP_SERVICE Class     (ushort wClass);
+MAP_SERVICE ObjectIx  (ulong twObjectIx);
+```
+
+### Fabric / Node
+
+See SneezeSDK `docs/api/FABRIC.md` and `docs/api/NODE.md`. `Fabric` is reached
+through `pHost.Fabric ()`. Connecting a map service (either `Node_Map_Service` call)
+and building nodes by hand are **mutually exclusive**: once the browser owns the
+mapping, the guest no longer mutates that fabric's nodes.
+
+```csharp
+bool Node_Map_Service    (MAP_SERVICE pService);
+bool Node_Map_Service_Ex (string? sName);
+NODE Node_Map_Data       (string? sPath);
+NODE Node_Root           (SNEEZE_ABI_MAPOBJECT pObject);
+NODE Node_Open           (SNEEZE_ABI_MAPOBJECT pObject);
+bool Node_Close          (NODE pNode);
+
+ulong  Composed   ();
+ushort Class      ();
+ulong  ObjectIx   ();
+bool   IsValid    ();
+void   Position   (double dX, double dY, double dZ);
+void   Rotation   (double dX, double dY, double dZ, double dW);
+void   Scale      (double dScale);
 void   Scale_Axes (double dX, double dY, double dZ);
-void   Bound     (double dX, double dY, double dZ);
-void   Name      (string? sName);
-void   Resource  (string? sUrl);
-void   Panel     (string? sRml);
+void   Bound      (double dX, double dY, double dZ);
+void   Name       (string? sName);
+void   Resource   (string? sUrl);
+void   Panel      (string? sRml);
+```
+
+`pHost.Scene ()` still exists as an empty scaffold for the scene-wide ambient,
+directional, and background calls; it carries no node methods.
+
+### Moment
+
+See SneezeSDK `docs/api/MOMENT.md`. A 44-byte wall-clock value the host fills in one
+call: both scalar forms (`Time`, `Date`) plus the full UTC and local calendar
+breakdowns, so every getter reads a cached field. Setters re-cross to the host, which
+owns all civil normalization, and rewrite the value in place - JavaScript `Date`
+semantics. A zeroed MOMENT (`IsValid () == false`) is the invalid sentinel.
+
+```csharp
+static MOMENT Null       ();
+static MOMENT From_Time  (long tm);
+static MOMENT From_Date  (long dt);
+static MOMENT From_Parts (int nYear, int nMonth, int nDay, int nHour, int nMinute, int nSecond, eSNEEZE_ABI_CHRONO_ZONE eZone);
+static MOMENT Parse      (string? sText, eSNEEZE_ABI_CHRONO_ZONE eZone);
+
+bool IsValid     ();
+long Time        ();
+long Date        ();
+int  Zone_Offset ();
+
+int Year (); int Month (); int Day (); int Weekday ();
+int Hour (); int Minute (); int Second (); int Milli (); int Tick ();
+// ... the _Utc twin of each, and the _Set / _Utc_Set mutators ...
+
+void Date_Set (long dt);
+
+string String_Iso ();
+string Json       ();
+string Format     (eSNEEZE_ABI_CHRONO_ZONE eZone, string? sSpec);
+string String     ();
+string String_Utc ();
+```
+
+### Chrono
+
+See SneezeSDK `docs/api/CHRONO.md`. Reached through `pHost.Chrono ()`. The two
+scalars skip the MOMENT struct entirely; `Now` fills a fresh one.
+
+```csharp
+long   Time ();   // 1/64 s since 1601-01-01, UTC
+long   Date ();   // Unix ms since 1970-01-01, UTC
+MOMENT Now  ();
+```
+
+### Performance
+
+See SneezeSDK `docs/api/PERFORMANCE.md`. Reached through `pHost.Performance ()`. The
+monotonic clock, in 100 ns units since this fabric's own origin (the browser's
+`performance.timeOrigin` is per document; a Sneeze origin is per fabric).
+
+```csharp
+long   Now    ();
+MOMENT Origin ();
+```
+
+### Timer
+
+See SneezeSDK `docs/api/TIMER.md`. Reached through `pHost.Timer ()`. Both arming
+calls return a `twTimerIx` (0 on failure) and echo `qwParam` on the fire delivered to
+`INSTANCE.Timer`.
+
+```csharp
+ulong Set      (int nValue, eSNEEZE_ABI_TIMER_UNIT eUnit, ulong qwParam);
+ulong Interval (int nValue, eSNEEZE_ABI_TIMER_UNIT eUnit, ulong qwParam);
+bool  Clear    (ulong twTimerIx);
+```
+
+### Network
+
+See SneezeSDK `docs/api/NETWORK.md`. Reached through `pHost.Network ()`. Opens the
+two kinds of network object. A request URL may be relative to the fabric; a socket
+URL must be absolute (`ws://` or `wss://`). The `_Ex` opens add an integrity hash and
+an offered subprotocol respectively. A failed open returns an invalid handle
+(`IsValid () == false`), never null.
+
+```csharp
+REQUEST Request_Open    (eSNEEZE_ABI_REQUEST_VERB eVerb, string? sUrl);
+REQUEST Request_Open_Ex (eSNEEZE_ABI_REQUEST_VERB eVerb, string? sUrl, string? sIntegrity);
+SOCKET  Socket_Open     (string? sUrl);
+SOCKET  Socket_Open_Ex  (string? sUrl, string? sProtocol);
+```
+
+### Request
+
+See SneezeSDK `docs/api/REQUEST.md`. One HTTP exchange: open it, configure it, send
+it, read the response from `INSTANCE.Request`, close it. A `GET` is served from the
+browser cache when it can be; every other verb bypasses the cache. The response
+getters are meaningful only after the callback.
+
+```csharp
+bool Header_Set  (string? sName, string? sValue);
+bool Timeout_Set (int nMilli);
+bool Send        ();
+bool Send_Text   (string? sText);
+bool Send_Bytes  (byte[]? aByte);
+bool Abort       ();
+bool Close       ();
+
+eSNEEZE_ABI_REQUEST_STATE State ();
+int    Status       ();
+long   Size         ();
+bool   IsCached     ();
+string Status_Text  ();
+string Url          ();
+string Header       (string? sName);
+string Header_All   ();
+string Content_Type ();
+string Error        ();
+string Text         ();
+byte[] Body         ();
+
+ulong Index   ();
+bool  IsValid ();
+```
+
+### Socket
+
+See SneezeSDK `docs/api/SOCKET.md`. One WebSocket connection. Sends before
+`INSTANCE.Socket_Opened` are refused. `Socket_Received` reports that a message is
+waiting; take it off the receive queue with `Recv_Text` or `Recv`. `Close` starts the
+closing handshake and the handle stays readable afterwards - `Free` releases it.
+
+```csharp
+bool Send_Text  (string? sText);
+bool Send_Bytes (byte[]? aByte);
+bool Close      ();
+bool Close_Ex   (int wCode, string? sReason);
+bool Free       ();
+
+eSNEEZE_ABI_SOCKET_STATE State ();
+long   Buffered  ();
+string Url       ();
+string Protocol  ();
+string Error     ();
+string Recv_Text ();
+byte[] Recv      ();
+
+ulong Index   ();
+bool  IsValid ();
 ```
 
 ### Snapshot views
 
 See SneezeSDK `docs/api/SNAPSHOT.md`. Parsed once, privately, before your `Open`
-runs. Reach them through `pFabric.Location ()`, `pFabric.Resource ()`, and so on.
+runs. Reach them through `pHost.Location ()`, `pHost.Resource ()`, and so on.
 Every getter returns a non-null string; a missing field yields `""`.
 
 ```csharp
@@ -712,8 +922,8 @@ string Engine_Version  ();
 string Platform        ();
 string Language        ();
 
-// MODULE list - see docs/api/MODULE.md (read through FABRIC.Modules ())
-MODULE[] aModules = pFabric.Modules ();
+// MODULE list - see docs/api/MODULE.md (read through HOST.Modules ())
+MODULE[] aModules = pHost.Modules ();
 string   sUrl     = aModules[nIz].Url  ();
 string   sHash    = aModules[nIz].Hash ();
 ```
@@ -752,9 +962,9 @@ Two versions travel with a module, on separate axes:
 ```csharp
 using SNEEZE;
 
-public override void Open (FABRIC pFabric)
+public override void Open (HOST pHost)
 {
-   pFabric.Console ().Log (RUNTIME.getSDKVersion ());   // "0.1.0"
+   pHost.Console ().Log (RUNTIME.getSDKVersion ());   // "0.2.0"
 
    if (SNEEZE_SDK_VERSION.Major >= 1)
    {
@@ -768,7 +978,7 @@ public override void Open (FABRIC pFabric)
 ### Setting it
 
 The `VERSION` file at the repo root is the human-facing source of truth
-(currently `0.1.0`). **`Directory.Build.targets`** reads it before every compile and
+(currently `0.2.0`). **`Directory.Build.targets`** reads it before every compile and
 generates `Sneeze_Version.g.cs` with `SNEEZE_SDK_VERSION.Major` / `Minor` / `Patch` /
 `String`.
 
@@ -837,12 +1047,15 @@ references.
 ### The moving parts
 
 - **`src/Sneeze_Abi.cs`** - the ABI mirror: `wType` / `wMethod` numbers, enums,
-  `OBJECTIX` helpers, and the 528-byte map-object wire layout constants.
+  `OBJECTIX` helpers, and the wire-struct size constants.
 - **`src/Sneeze_Ffi.cs`** - the single host import (`Sneeze.Call`) and the `PACKET`
   writer that feeds it.
 - **`src/Sneeze_Objects.cs`** - the typed subsystem surface (`CONSOLE`, `STORAGE`,
-  `DATA`, `SCENE`, `NODE`) plus the `FABRIC` root handle.
+  `DATA`, `SERVICES`, `FABRIC`, `NODE`, `CHRONO`, `PERFORMANCE`, `TIMER`, `NETWORK`,
+  `REQUEST`, `SOCKET`) plus the `HOST` root handle.
 - **`src/Sneeze_MapObject.cs`** - the `SNEEZE_ABI_MAPOBJECT` builder and wire struct.
+- **`src/Sneeze_MapService.cs`** - the `MAP_SERVICE` builder and wire struct.
+- **`src/Sneeze_Moment.cs`** - the `MOMENT` wall-clock value and its host fills.
 - **`src/Sneeze_Snapshot.cs`** - parses the Open snapshot JSON once, privately, into
   owned records before your `Open` runs.
 - **`src/Sneeze_Json.cs`** - a tiny dependency-free JSON reader used only by the
@@ -888,8 +1101,10 @@ SneezeSDK_CS/
 |   +-- Sneeze_Json.cs          Minimal JSON reader (private; snapshot parsing only)
 |   +-- Sneeze_Snapshot.cs      Open-snapshot parse + typed views
 |   +-- Sneeze_MapObject.cs     528-byte MAPOBJECT wire struct + builder
-|   +-- Sneeze_Objects.cs       CONSOLE / STORAGE / DATA / SCENE / NODE / FABRIC
-|   +-- Sneeze_Instance.cs      INSTANCE lifecycle + RUNTIME registry
+|   +-- Sneeze_MapService.cs    592-byte MAP_SERVICE wire struct + builder
+|   +-- Sneeze_Moment.cs        44-byte MOMENT wall-clock value
+|   +-- Sneeze_Objects.cs       HOST / CONSOLE / STORAGE / DATA / FABRIC / NODE / NETWORK / ...
+|   +-- Sneeze_Instance.cs      INSTANCE lifecycle + RUNTIME + HOST registry
 +-- scripts/
 |   +-- build-wasm-mac.sh       macOS entry point (starts Lima, runs guest script)
 |   +-- build-wasm-guest.sh     Linux publish script (used inside Lima too)
@@ -947,7 +1162,7 @@ NativeAOT-LLVM pulls in for the guest publish. The JSON reader is written in-tre
 | `clang is not a Linux binary` (inside Lima) | macOS WASI SDK visible in `$HOME` confused provisioning | Delete VM and re-create so `/opt/wasi-sdk` is installed: `limactl delete -f sneeze-wasm && ./scripts/build-wasm-mac.sh`. |
 | Engine logs `Open trapped` / indirect call trap | Stale wasm built with `browser-wasm` or wrong triple | Rebuild with `-r wasi-wasm -p:IlcLlvmTarget=wasm32-unknown-wasip1`. See [Why not browser-wasm](#why-not-browser-wasm). |
 | Engine logs `Failed to load WASM: <url>` | Fetch succeeded but instantiation or `Open` failed | Read the preceding log line. Confirm the URL serves the freshly built file. |
-| Black screen instead of the model | The fabric loaded a module that creates no geometry | Only modules calling `Scene.Node_*` draw anything. Check `cswasm.json` points at `module_cs.wasm`. |
+| Black screen instead of the model | The fabric loaded a module that creates no geometry | Only modules calling `Fabric.Node_*` draw anything. Check `cswasm.json` points at `module_cs.wasm`. |
 | Module loads but the model is missing | `assets/Stool.glb` not deployed at the path the module references | `Reference ("assets/Stool.glb")` is relative to the fabric; keep `assets/` beside `cswasm.json` on the server. |
 | `make mac`: `missing separator` | Old Makefile used GNU-make-only `>` recipe prefix | Pull latest — recipes use tabs for BSD make compatibility. Or run `./scripts/build-wasm-mac.sh` directly. |
 | MSB1008: Only one project can be specified | Broken line continuations in a multi-line `dotnet publish` | Use the single-line form from [Quick Start](#quick-start). A trailing `\` with nothing after it injects an empty argument. |

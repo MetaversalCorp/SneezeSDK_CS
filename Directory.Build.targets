@@ -21,7 +21,7 @@
          <SneezeSdkVersionMajor>0</SneezeSdkVersionMajor>
       </PropertyGroup>
       <PropertyGroup Condition="'$(SneezeSdkVersionMinor)' == ''">
-         <SneezeSdkVersionMinor>1</SneezeSdkVersionMinor>
+         <SneezeSdkVersionMinor>2</SneezeSdkVersionMinor>
       </PropertyGroup>
       <PropertyGroup Condition="'$(SneezeSdkVersionPatch)' == ''">
          <SneezeSdkVersionPatch>0</SneezeSdkVersionPatch>

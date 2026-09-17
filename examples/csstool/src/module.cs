@@ -25,16 +25,16 @@ namespace CSSTOOL
 {
    internal sealed class MY_MODULE : INSTANCE
    {
-      public override void Open (FABRIC pFabric)
+      public override void Open (HOST pHost)
       {
          SNEEZE_ABI_MAPOBJECT pRoot = SNEEZE_ABI_MAPOBJECT.Physical ();
          NODE                 pNode;
 
-         pFabric.Console ().Log ("hello from wasm");
+         pHost.Console ().Log ("hello from wasm");
 
          pRoot.Name ("Stool").Reference ("assets/Stool.glb");
 
-         pNode = pFabric.Scene ().Node_Root (pRoot);
+         pNode = pHost.Fabric ().Node_Root (pRoot);
 
          if (pNode.IsValid ())
          {
@@ -102,7 +102,7 @@ namespace CSSTOOL
          Register ();
 
          RUNTIME.Snapshot_Load (nOffset, nSize);
-         RUNTIME.Instance_Get ().Open (new FABRIC (twFabricIx));
+         RUNTIME.Instance_Get ().Open (RUNTIME.Host_Acquire (twFabricIx));
       }
 
       [UnmanagedCallersOnly (EntryPoint = "Close")]
@@ -110,7 +110,8 @@ namespace CSSTOOL
       {
          Register ();
 
-         RUNTIME.Instance_Get ().Close (new FABRIC (twFabricIx));
+         RUNTIME.Instance_Get ().Close (RUNTIME.Host_Acquire (twFabricIx));
+         RUNTIME.Host_Release (twFabricIx);
       }
 
       [UnmanagedCallersOnly (EntryPoint = "Shutdown")]
