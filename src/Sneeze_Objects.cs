@@ -830,6 +830,16 @@ namespace SNEEZE
 
          return new SOCKET ((ulong) pPacket.Send ());
       }
+
+      public IO Io_Open (string? sUrl)
+      {
+         PACKET pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_IO_OPEN);
+
+         pPacket.Write_Qword (m_twFabricIx);
+         pPacket.Write_Text  (sUrl);
+
+         return new IO ((ulong) pPacket.Send ());
+      }
    }
 
    // ---------------------------------------------------------------------------
@@ -1212,6 +1222,177 @@ namespace SNEEZE
       }
 
       // The probe-then-reread string read, as REQUEST does it.
+      private string Value_Get (ushort wMethod)
+      {
+         string sResult = "";
+         byte[] aByte   = new byte[256];
+         long   nProbe  = 0;
+
+         fixed (byte* pByte = aByte)
+         {
+            nProbe = Value_Into (wMethod, pByte, aByte.Length);
+         }
+
+         if (nProbe > 0)
+         {
+            int  nSizeNeeded = (int) nProbe;
+            bool bValid      = true;
+
+            if (nSizeNeeded > aByte.Length)
+            {
+               long nAgain = 0;
+
+               aByte = new byte[nSizeNeeded];
+
+               fixed (byte* pByte = aByte)
+               {
+                  nAgain = Value_Into (wMethod, pByte, aByte.Length);
+               }
+
+               if (nAgain > 0)
+               {
+                  nSizeNeeded = (int) nAgain;
+               }
+               else
+               {
+                  bValid = false;
+               }
+            }
+
+            if (bValid)
+            {
+               int nCount = (nSizeNeeded < aByte.Length) ? nSizeNeeded : aByte.Length;
+
+               sResult = Encoding.UTF8.GetString (aByte, 0, nCount);
+            }
+         }
+
+         return sResult;
+      }
+   }
+
+   // ---------------------------------------------------------------------------
+   // IO - one Socket.IO connection. The host runs official socket.io-client.
+   // Emit is fire-and-forget; Emit_Ex requests an ack and echoes qwParam on
+   // Io_Acked. Recv_Event then Recv drain the event queue; Recv_Ack drains the
+   // ack queue. Close disconnects; Free retires the handle.
+   // ---------------------------------------------------------------------------
+
+   public readonly unsafe struct IO
+   {
+      private readonly ulong m_twIoIx;
+
+      public IO (ulong twIoIx)
+      {
+         m_twIoIx = twIoIx;
+      }
+
+      public ulong Index   () { return m_twIoIx; }
+      public bool  IsValid () { return (m_twIoIx != 0); }
+
+      public bool Emit_Text (string? sEvent, string? sText)
+      {
+         string sSafe = (sText != null) ? sText : "";
+
+         return Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT, sEvent, Encoding.UTF8.GetBytes (sSafe), false, 0);
+      }
+
+      public bool Emit_Bytes (string? sEvent, byte[]? aByte)
+      {
+         return Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY, sEvent, aByte, false, 0);
+      }
+
+      public bool Emit_Text_Ex (string? sEvent, string? sText, ulong qwParam)
+      {
+         string sSafe = (sText != null) ? sText : "";
+
+         return Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX, sEvent, Encoding.UTF8.GetBytes (sSafe), true, qwParam);
+      }
+
+      public bool Emit_Bytes_Ex (string? sEvent, byte[]? aByte, ulong qwParam)
+      {
+         return Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX, sEvent, aByte, true, qwParam);
+      }
+
+      public bool Close () { return (Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE) != 0); }
+      public bool Free  () { return (Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_FREE) != 0); }
+
+      public eSNEEZE_ABI_IO_STATE State ()
+      {
+         return Io_State_From_Value (Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_STATE));
+      }
+
+      public long   Buffered () { return Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED); }
+      public string Url      () { return Value_Get (kSNEEZE_ABI_METHOD_NETWORK_IO_URL); }
+      public string Error    () { return Value_Get (kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR); }
+      public string Recv_Event () { return Value_Get (kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT); }
+
+      public string Recv_Text ()
+      {
+         byte[] aByte = Recv ();
+
+         return Encoding.UTF8.GetString (aByte, 0, aByte.Length);
+      }
+
+      public string Recv_Ack_Text ()
+      {
+         byte[] aByte = Recv_Ack ();
+
+         return Encoding.UTF8.GetString (aByte, 0, aByte.Length);
+      }
+
+      public byte[] Recv     () { return BLOCK.Read (kSNEEZE_ABI_METHOD_NETWORK_IO_RECV,     m_twIoIx); }
+      public byte[] Recv_Ack () { return BLOCK.Read (kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK, m_twIoIx); }
+
+      private long Scalar (ushort wMethod)
+      {
+         PACKET pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+
+         pPacket.Write_Qword (m_twIoIx);
+
+         return pPacket.Send ();
+      }
+
+      private bool Issue (ushort wMethod, string? sEvent, byte[]? aByte, bool bAck, ulong qwParam)
+      {
+         PACKET pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+         bool   bResult = false;
+
+         pPacket.Write_Qword (m_twIoIx);
+         pPacket.Write_Text  (sEvent);
+
+         if ((aByte == null)  ||  (aByte.Length == 0))
+         {
+            pPacket.Write_Bytes (null, 0);
+         }
+         else
+         {
+            fixed (byte* pByte = aByte)
+            {
+               pPacket.Write_Bytes (pByte, aByte.Length);
+            }
+         }
+
+         if (bAck)
+         {
+            pPacket.Write_Qword (qwParam);
+         }
+
+         bResult = (pPacket.Send () != 0);
+
+         return bResult;
+      }
+
+      private long Value_Into (ushort wMethod, byte* pByte, int nSize)
+      {
+         PACKET pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+
+         pPacket.Write_Qword (m_twIoIx);
+         pPacket.Write_Bytes (pByte, nSize);
+
+         return pPacket.Send ();
+      }
+
       private string Value_Get (ushort wMethod)
       {
          string sResult = "";

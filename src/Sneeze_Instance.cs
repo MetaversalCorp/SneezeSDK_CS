@@ -98,6 +98,26 @@ namespace SNEEZE
       public virtual void Socket_Closed (HOST pHost, SOCKET pSocket, int wCode, bool bClean)
       {
       }
+
+      public virtual void Io_Opened (HOST pHost, IO pIo)
+      {
+      }
+
+      public virtual void Io_Received (HOST pHost, IO pIo, bool bBinary, long nSize)
+      {
+      }
+
+      public virtual void Io_Failed (HOST pHost, IO pIo)
+      {
+      }
+
+      public virtual void Io_Closed (HOST pHost, IO pIo, int wCode, bool bClean)
+      {
+      }
+
+      public virtual void Io_Acked (HOST pHost, IO pIo, ulong qwParam, long nSize)
+      {
+      }
    }
 
    // ---------------------------------------------------------------------------
@@ -255,6 +275,26 @@ namespace SNEEZE
 
                      case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED:
                         g_pInstance.Socket_Closed (pHost, new SOCKET (twHandle), (int) qwA, (qwB != 0));
+                        break;
+
+                     case kSNEEZE_ABI_METHOD_NETWORK_IO_OPENED:
+                        g_pInstance.Io_Opened (pHost, new IO (twHandle));
+                        break;
+
+                     case kSNEEZE_ABI_METHOD_NETWORK_IO_RECEIVED:
+                        g_pInstance.Io_Received (pHost, new IO (twHandle), (qwA != 0), (long) qwB);
+                        break;
+
+                     case kSNEEZE_ABI_METHOD_NETWORK_IO_FAILED:
+                        g_pInstance.Io_Failed (pHost, new IO (twHandle));
+                        break;
+
+                     case kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSED:
+                        g_pInstance.Io_Closed (pHost, new IO (twHandle), (int) qwA, (qwB != 0));
+                        break;
+
+                     case kSNEEZE_ABI_METHOD_NETWORK_IO_ACKED:
+                        g_pInstance.Io_Acked (pHost, new IO (twHandle), qwA, (long) qwB);
                         break;
                   }
                }

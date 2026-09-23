@@ -77,6 +77,15 @@ namespace SNEEZE
       kSNEEZE_ABI_SOCKET_STATE_CLOSED                          = 3,
    }
 
+   // IO state - same four values as SOCKET_STATE.
+   public enum eSNEEZE_ABI_IO_STATE : int
+   {
+      kSNEEZE_ABI_IO_STATE_CONNECTING                          = 0,
+      kSNEEZE_ABI_IO_STATE_OPEN                                = 1,
+      kSNEEZE_ABI_IO_STATE_CLOSING                             = 2,
+      kSNEEZE_ABI_IO_STATE_CLOSED                              = 3,
+   }
+
    public static class SNEEZE_ABI
    {
       public const uint   SNEEZE_ABI_VERSION                    = 1;
@@ -155,6 +164,26 @@ namespace SNEEZE
       public const ushort kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED       = 42;
       public const ushort kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED       = 43;
       public const ushort kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FREE         = 44;
+
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_OPEN             = 60;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT        = 61;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY      = 62;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX     = 63;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX   = 64;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE            = 65;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_STATE            = 66;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED         = 67;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_URL              = 68;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT       = 69;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_RECV             = 70;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK         = 71;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR            = 72;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_OPENED           = 73;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_RECEIVED         = 74;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_FAILED           = 75;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSED           = 76;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_ACKED            = 77;
+      public const ushort kSNEEZE_ABI_METHOD_NETWORK_IO_FREE             = 78;
 
       // VIEWPORT methods (not implemented yet host-side).
       public const ushort kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET    =  1;
@@ -275,6 +304,18 @@ namespace SNEEZE
          if ((nValue >= 0)  &&  (nValue <= 3))
          {
             eState = (eSNEEZE_ABI_SOCKET_STATE) (int) nValue;
+         }
+
+         return eState;
+      }
+
+      public static eSNEEZE_ABI_IO_STATE Io_State_From_Value (long nValue)
+      {
+         eSNEEZE_ABI_IO_STATE eState = eSNEEZE_ABI_IO_STATE.kSNEEZE_ABI_IO_STATE_CLOSED;
+
+         if ((nValue >= 0)  &&  (nValue <= 3))
+         {
+            eState = (eSNEEZE_ABI_IO_STATE) (int) nValue;
          }
 
          return eState;
